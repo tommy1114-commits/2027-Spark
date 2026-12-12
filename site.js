@@ -19,10 +19,13 @@ const dateFormat = new Intl.DateTimeFormat("zh-TW", { timeZone: "Asia/Taipei", m
 const localDate = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Taipei", year: "numeric", month: "2-digit", day: "2-digit" });
 const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
 const $ = id => document.getElementById(id);
-const isPreview = window.parent !== window && location.origin !== "null";
+const isPreview = window.parent !== window && location.origin !== "null" &&
+  new URLSearchParams(location.search).has("preview");
 let current = window.SPARK_CONTENT;
 let slideTimer;
 let seasonPreview = "";
+let editSelection = "";
+let draggedSection = "";
 
 function element(tag, className, text) {
   const el = document.createElement(tag);
@@ -163,6 +166,17 @@ function renderShortcuts(section) {
   else section.append(element("p", "empty", "常用連結會顯示在這裡。"));
 }
 
+function renderCustom(section, config) {
+  if (config.body.trim()) section.append(element("p", "custom-copy", config.body));
+  const row = element("div", "shortcut-row custom-links");
+  for (const item of config.items) {
+    if (!item.name.trim()) continue;
+    if (safeUrl(item.url)) row.append(link(element("a", "shortcut", item.name + " ↗"), item.url));
+    else row.append(element("span", "custom-item", item.name));
+  }
+  if (row.childElementCount) section.append(row);
+}
+
 function renderNotes(section, top) {
   const notes = current.notes.filter(note => note.title.trim())
     .sort((a, b) => b.date.localeCompare(a.date));
@@ -256,20 +270,74 @@ function render() {
   const renderers = { apps: renderApps, shortcuts: renderShortcuts, notes: renderNotes, plans: renderPlans };
   for (const section of current.sections) {
     if (!section.visible) continue;
-    const panel = element("section", "panel panel-" + section.id);
+    const panel = element("section", "panel " + (section.kind === "links" ? "panel-custom" : "panel-" + section.id));
     panel.dataset.tone = section.tone;
+    panel.dataset.width = section.width || "auto";
+    panel.dataset.section = section.id;
     const top = element("div", "panel-heading");
     const heading = element("h2", "", section.title);
     heading.id = "section-" + section.id;
     panel.setAttribute("aria-labelledby", heading.id);
     top.append(heading);
     panel.append(top);
-    renderers[section.id](panel, top);
+    if (section.kind === "links") renderCustom(panel, section);
+    else renderers[section.id](panel, top);
     container.append(panel);
+    if (isPreview) editSection(panel, top, section.id);
+  }
+  if (isPreview) {
+    $("hero").classList.toggle("edit-selected", editSelection === "banner");
   }
 }
 
+function notifyEditor(type, payload) {
+  window.parent.postMessage({ type, ...payload }, location.origin);
+}
+
+function editSection(panel, top, id) {
+  panel.classList.toggle("edit-selected", editSelection === id);
+  const edit = element("button", "preview-edit", "編輯");
+  edit.type = "button";
+  edit.setAttribute("aria-label", "編輯" + top.querySelector("h2").textContent);
+  edit.title = "點擊編輯，拖曳調整區塊順序";
+  edit.draggable = true;
+  edit.addEventListener("click", () => notifyEditor("spark-select", { id }));
+  edit.addEventListener("dragstart", event => {
+    draggedSection = id;
+    event.dataTransfer.effectAllowed = "move";
+    event.dataTransfer.setData("text/plain", id);
+  });
+  edit.addEventListener("dragend", () => {
+    draggedSection = "";
+    document.querySelectorAll(".drop-zone").forEach(node => node.classList.remove("drop-zone"));
+  });
+  panel.addEventListener("dragover", event => {
+    if (!draggedSection || draggedSection === id) return;
+    event.preventDefault();
+    event.dataTransfer.dropEffect = "move";
+    panel.classList.add("drop-zone");
+  });
+  panel.addEventListener("dragleave", event => {
+    if (!panel.contains(event.relatedTarget)) panel.classList.remove("drop-zone");
+  });
+  panel.addEventListener("drop", event => {
+    if (!draggedSection || draggedSection === id) return;
+    event.preventDefault();
+    panel.classList.remove("drop-zone");
+    notifyEditor("spark-move", { from: draggedSection, to: id });
+    draggedSection = "";
+  });
+  top.append(edit);
+}
+
 $("cover").addEventListener("error", () => { $("cover").hidden = true; });
+if (isPreview) {
+  document.body.classList.add("editing");
+  const bannerEdit = element("button", "preview-edit hero-edit", "編輯橫幅");
+  bannerEdit.type = "button";
+  bannerEdit.addEventListener("click", () => notifyEditor("spark-select", { id: "banner" }));
+  $("hero").append(bannerEdit);
+}
 render();
 setInterval(updateHeader, 30000);
 reducedMotion.addEventListener("change", render);
@@ -278,10 +346,16 @@ if (isPreview) {
     if (event.source !== window.parent || event.origin !== location.origin || event.data?.type !== "spark-preview") return;
     current = event.data.content;
     seasonPreview = event.data.season;
+    editSelection = event.data.selection;
     render();
   });
   addEventListener("click", event => {
-    if (event.target.closest("a:not(.skip)")) event.preventDefault();
+    const anchor = event.target.closest("a:not(.skip)");
+    if (anchor) event.preventDefault();
+    if (event.target.closest("button, .skip")) return;
+    const section = event.target.closest("[data-section]");
+    if (section) notifyEditor("spark-select", { id: section.dataset.section });
+    else if (event.target.closest("#hero")) notifyEditor("spark-select", { id: "banner" });
   });
 }
 
