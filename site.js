@@ -1,0 +1,287 @@
+"use strict";
+
+const termData = [
+  ["01-05T22:10", "小寒", "winter"], ["01-20T15:30", "大寒", "winter"],
+  ["02-04T09:46", "立春", "spring"], ["02-19T05:33", "雨水", "spring"],
+  ["03-06T03:40", "驚蟄", "spring"], ["03-21T04:25", "春分", "spring"],
+  ["04-05T08:17", "清明", "spring"], ["04-20T15:18", "穀雨", "spring"],
+  ["05-06T01:25", "立夏", "summer"], ["05-21T14:18", "小滿", "summer"],
+  ["06-06T05:26", "芒種", "summer"], ["06-21T22:11", "夏至", "summer"],
+  ["07-07T15:37", "小暑", "summer"], ["07-23T09:05", "大暑", "summer"],
+  ["08-08T01:27", "立秋", "autumn"], ["08-23T16:14", "處暑", "autumn"],
+  ["09-08T04:28", "白露", "autumn"], ["09-23T14:02", "秋分", "autumn"],
+  ["10-08T20:17", "寒露", "autumn"], ["10-23T23:33", "霜降", "autumn"],
+  ["11-07T23:39", "立冬", "winter"], ["11-22T21:16", "小雪", "winter"],
+  ["12-07T16:38", "大雪", "winter"], ["12-22T10:42", "冬至", "winter"]
+];
+const seasonNames = { spring: "春", summer: "夏", autumn: "秋", winter: "冬" };
+const dateFormat = new Intl.DateTimeFormat("zh-TW", { timeZone: "Asia/Taipei", month: "long", day: "numeric", weekday: "short" });
+const localDate = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Taipei", year: "numeric", month: "2-digit", day: "2-digit" });
+const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
+const $ = id => document.getElementById(id);
+const isPreview = window.parent !== window && location.origin !== "null";
+let current = window.SPARK_CONTENT;
+let slideTimer;
+let seasonPreview = "";
+
+function element(tag, className, text) {
+  const el = document.createElement(tag);
+  if (className) el.className = className;
+  if (text !== undefined) el.textContent = text;
+  return el;
+}
+
+function safeUrl(value) {
+  try {
+    const url = new URL(value);
+    if (["http:", "https:"].includes(url.protocol) && !url.username && !url.password) return url.href;
+  } catch {}
+  return "";
+}
+
+function imageSource(value) {
+  if (/^data:image\/(?:png|jpeg|webp|gif|avif|svg\+xml);base64,[A-Za-z0-9+/]+=*$/i.test(value || "")) return value;
+  return "";
+}
+
+function link(el, value) {
+  el.href = safeUrl(value);
+  el.target = "_blank";
+  el.rel = "noopener noreferrer";
+  return el;
+}
+
+function seasonFor(now) {
+  const date = localDate.format(now);
+  if (date.startsWith("2027-")) {
+    const term = termData.findLast(([start]) => now >= new Date("2027-" + start + ":00+08:00"));
+    return term ? [term[2], term[1]] : ["winter", "冬至"];
+  }
+  const month = Number(date.slice(5, 7));
+  const name = month < 3 || month === 12 ? "winter" : month < 6 ? "spring" : month < 9 ? "summer" : "autumn";
+  return [name, seasonNames[name]];
+}
+
+function updateHeader() {
+  const now = new Date();
+  const [autoTheme, term] = seasonFor(now);
+  const theme = seasonPreview || (current.autoSeason ? autoTheme : "winter");
+  const hero = $("hero");
+  const appearance = current.themes[theme];
+  hero.dataset.theme = theme;
+  hero.dataset.size = current.bannerSize;
+  hero.classList.toggle("moving", current.motion === true);
+  hero.style.setProperty("--hero-color", /^#[\da-f]{6}$/i.test(appearance.color) ? appearance.color : "#282e41");
+  $("season").textContent = seasonPreview ? seasonNames[theme] + "季預覽" : current.autoSeason ? term : "";
+  $("season").hidden = !$("season").textContent;
+  $("today").textContent = dateFormat.format(now);
+  $("today").dateTime = localDate.format(now);
+  const cover = $("cover");
+  const src = imageSource(appearance.image);
+  if (src && cover.getAttribute("src") !== src) {
+    cover.hidden = false;
+    cover.src = src;
+  } else if (!src) {
+    cover.hidden = true;
+    cover.removeAttribute("src");
+  }
+}
+
+function control(label, text, action) {
+  const button = element("button", "icon-button", text);
+  button.type = "button";
+  button.setAttribute("aria-label", label);
+  button.title = label;
+  button.addEventListener("click", action);
+  return button;
+}
+
+function appGrid(items) {
+  const grid = element("div", "app-grid");
+  for (const app of items) {
+    if (!app.name.trim() || !safeUrl(app.url)) continue;
+    const tile = link(element("a", "app-tile"), app.url);
+    const mark = element("span", "app-mark");
+    const source = imageSource(app.logo);
+    if (source) {
+      const img = element("img");
+      img.src = source;
+      img.alt = "";
+      img.loading = "lazy";
+      img.addEventListener("error", () => { mark.textContent = Array.from(app.name)[0]; });
+      mark.append(img);
+    } else {
+      mark.textContent = Array.from(app.name)[0];
+    }
+    const copy = element("span", "app-copy");
+    copy.append(element("strong", "", app.name));
+    if (app.description.trim()) copy.append(element("small", "", app.description));
+    tile.append(mark, copy, element("span", "jump", "↗"));
+    tile.lastChild.setAttribute("aria-hidden", "true");
+    grid.append(tile);
+  }
+  return grid;
+}
+
+function renderApps(section, top) {
+  const apps = current.apps.filter(app => app.name.trim() && safeUrl(app.url));
+  if (!apps.length) {
+    section.append(element("p", "empty", "App 捷徑會顯示在這裡。"));
+    return;
+  }
+  const pinned = apps.filter(app => app.pinned);
+  const initial = (pinned.length ? pinned : apps).slice(0, 6);
+  const remaining = apps.filter(app => !initial.includes(app));
+  section.append(appGrid(initial));
+  if (remaining.length) {
+    const more = element("div");
+    more.id = "all-apps";
+    more.hidden = true;
+    more.append(appGrid(remaining));
+    section.append(more);
+    const toggle = element("button", "text-button", "所有 App ↘");
+    toggle.type = "button";
+    toggle.setAttribute("aria-controls", more.id);
+    toggle.setAttribute("aria-expanded", "false");
+    toggle.addEventListener("click", () => {
+      more.hidden = !more.hidden;
+      toggle.setAttribute("aria-expanded", String(!more.hidden));
+      toggle.textContent = more.hidden ? "所有 App ↘" : "收合 App ↑";
+    });
+    top.append(toggle);
+  }
+}
+
+function renderShortcuts(section) {
+  const row = element("div", "shortcut-row");
+  for (const entry of current.shortcuts) {
+    if (entry.name.trim() && safeUrl(entry.url)) {
+      row.append(link(element("a", "shortcut", entry.name + " ↗"), entry.url));
+    }
+  }
+  if (row.childElementCount) section.append(row);
+  else section.append(element("p", "empty", "常用連結會顯示在這裡。"));
+}
+
+function renderNotes(section, top) {
+  const notes = current.notes.filter(note => note.title.trim())
+    .sort((a, b) => b.date.localeCompare(a.date));
+  if (!notes.length) {
+    section.append(element("p", "empty", "近期札記會顯示在這裡。"));
+    return;
+  }
+  const body = element("article", "note");
+  const pagination = element("span", "pagination");
+  const nav = element("div", "note-nav");
+  let index = 0;
+  let playing = notes.length > 1 && current.autoplay && !reducedMotion.matches && !isPreview;
+  function show() {
+    const note = notes[index];
+    body.replaceChildren();
+    if (note.date) {
+      const date = element("time", "note-date", note.date.replaceAll("-", " / "));
+      date.dateTime = note.date;
+      body.append(date);
+    }
+    body.append(element("h3", "", note.title));
+    if (note.excerpt) body.append(element("p", "", note.excerpt));
+    if (safeUrl(note.url)) body.append(link(element("a", "read-link", "閱讀全文 ↗"), note.url));
+    pagination.textContent = (index + 1) + " / " + notes.length;
+  }
+  function step(amount) {
+    index = (index + amount + notes.length) % notes.length;
+    show();
+  }
+  function playState() {
+    clearInterval(slideTimer);
+    play.textContent = playing ? "Ⅱ" : "▷";
+    play.title = playing ? "暫停輪播" : "播放輪播";
+    play.setAttribute("aria-label", play.title);
+    body.setAttribute("aria-live", playing ? "off" : "polite");
+    if (playing) slideTimer = setInterval(() => step(1), 9000);
+  }
+  const play = control("播放輪播", "▷", () => { playing = !playing; playState(); });
+  function manualStep(amount) {
+    playing = false;
+    playState();
+    step(amount);
+  }
+  if (notes.length > 1) {
+    nav.append(control("上一篇札記", "‹", () => manualStep(-1)), pagination, control("下一篇札記", "›", () => manualStep(1)), play);
+    top.append(nav);
+    let touchStart;
+    body.addEventListener("touchstart", event => {
+      touchStart = [event.changedTouches[0].clientX, event.changedTouches[0].clientY];
+    }, { passive: true });
+    body.addEventListener("touchend", event => {
+      if (!touchStart) return;
+      const dx = event.changedTouches[0].clientX - touchStart[0];
+      const dy = event.changedTouches[0].clientY - touchStart[1];
+      if (Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy)) manualStep(dx < 0 ? 1 : -1);
+      touchStart = null;
+    }, { passive: true });
+  }
+  section.append(body);
+  show();
+  playState();
+}
+
+function renderPlans(section) {
+  const plans = current.plans.filter(plan => plan.title.trim());
+  if (!plans.length) {
+    section.append(element("p", "empty", "想做的事和下一步會顯示在這裡。"));
+    return;
+  }
+  const list = element("ul", "plan-list");
+  plans.slice(0, 3).forEach(plan => {
+    const row = element("li");
+    const title = element(safeUrl(plan.url) ? "a" : "strong", "plan-title", plan.title);
+    if (title.tagName === "A") link(title, plan.url);
+    row.append(title);
+    if (plan.next.trim()) row.append(element("p", "", plan.next));
+    list.append(row);
+  });
+  section.append(list);
+}
+
+function render() {
+  clearInterval(slideTimer);
+  document.title = current.title || "2027 Spark";
+  for (const id of ["title", "brand", "foot-title"]) $(id).textContent = document.title;
+  $("subtitle").textContent = current.subtitle;
+  updateHeader();
+  const container = $("sections");
+  container.dataset.layout = current.layout;
+  container.replaceChildren();
+  const renderers = { apps: renderApps, shortcuts: renderShortcuts, notes: renderNotes, plans: renderPlans };
+  for (const section of current.sections) {
+    if (!section.visible) continue;
+    const panel = element("section", "panel panel-" + section.id);
+    panel.dataset.tone = section.tone;
+    const top = element("div", "panel-heading");
+    const heading = element("h2", "", section.title);
+    heading.id = "section-" + section.id;
+    panel.setAttribute("aria-labelledby", heading.id);
+    top.append(heading);
+    panel.append(top);
+    renderers[section.id](panel, top);
+    container.append(panel);
+  }
+}
+
+$("cover").addEventListener("error", () => { $("cover").hidden = true; });
+render();
+setInterval(updateHeader, 30000);
+reducedMotion.addEventListener("change", render);
+if (isPreview) {
+  addEventListener("message", event => {
+    if (event.source !== window.parent || event.origin !== location.origin || event.data?.type !== "spark-preview") return;
+    current = event.data.content;
+    seasonPreview = event.data.season;
+    render();
+  });
+  addEventListener("click", event => {
+    if (event.target.closest("a:not(.skip)")) event.preventDefault();
+  });
+}
+
