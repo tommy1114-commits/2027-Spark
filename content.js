@@ -106,10 +106,298 @@ window.SPARK_CONTENT = {
   "shortcuts": [],
   "notes": [
     {
-      "title": "2027 Spark",
-      "date": "",
-      "excerpt": "把常用的工具、寫下的札記，還有想做的事，放在同一個地方。",
-      "url": ""
+      "title": "20261209(三)聖島慢行",
+      "date": "2026-12-09",
+      "excerpt": "",
+      "url": "https://sugary-sing-2c0.notion.site/431e70d2864b80ed8a5cfe7e8fa2005a"
+    },
+    {
+      "title": "20271208(二)昨晚很絕望",
+      "date": "2026-12-08",
+      "excerpt": "",
+      "url": "https://sugary-sing-2c0.notion.site/42fe70d2864b80e59052c07b73ef04be"
+    },
+    {
+      "title": "20261207(一)這個月想全力一次",
+      "date": "2026-12-07",
+      "excerpt": "",
+      "url": "https://sugary-sing-2c0.notion.site/42fe70d2864b80a49c26ecdb25a7fe2d"
+    },
+    {
+      "title": "20261206(日)電卡索畫展+群島航空站",
+      "date": "2026-12-06",
+      "excerpt": "",
+      "url": "https://sugary-sing-2c0.notion.site/42de70d2864b80afb37cd8e757fa636e"
+    },
+    {
+      "title": "20261204(五)好整以暇",
+      "date": "2026-12-04",
+      "excerpt": "",
+      "url": "https://sugary-sing-2c0.notion.site/42ce70d2864b80038998e81505eeecc5"
+    },
+    {
+      "title": "20261201(二)好像有點閒到發慌",
+      "date": "2026-12-01",
+      "excerpt": "",
+      "url": "https://sugary-sing-2c0.notion.site/429e70d2864b8079ae40e96a98f4fac2"
+    },
+    {
+      "title": "20261129(日)天氣太好，運動太多",
+      "date": "2026-11-29",
+      "excerpt": "",
+      "url": "https://sugary-sing-2c0.notion.site/427e70d2864b808c9a92c3d3139cf030"
+    },
+    {
+      "title": "明日明日又明日-人物關係圖",
+      "date": "2026-11-29",
+      "excerpt": "",
+      "url": "https://sugary-sing-2c0.notion.site/426e70d2864b800e96cad6bebe0e4e9d"
+    },
+    {
+      "title": "20261121(六)先打",
+      "date": "2026-11-21",
+      "excerpt": "",
+      "url": "https://sugary-sing-2c0.notion.site/41fe70d2864b80e49747da43afef268b"
+    },
+    {
+      "title": "20261119(四)愛",
+      "date": "2026-11-19",
+      "excerpt": "",
+      "url": "https://sugary-sing-2c0.notion.site/41de70d2864b80d587a9eccab7369afa"
+    },
+    {
+      "title": "20261116(一)希望會是好的一天",
+      "date": "2026-11-16",
+      "excerpt": "",
+      "url": "https://sugary-sing-2c0.notion.site/419e70d2864b80738d88d5da0b281837"
+    },
+    {
+      "title": "20261115(日)34歲的第一天",
+      "date": "2026-11-15",
+      "excerpt": "",
+      "url": "https://sugary-sing-2c0.notion.site/419e70d2864b802498a7c16f001bf587"
+    },
+    {
+      "title": "我的2027",
+      "date": "2026-11-14",
+      "excerpt": "",
+      "url": "https://sugary-sing-2c0.notion.site/418e70d2864b806191add3d5cfe5dbad"
+    },
+    {
+      "title": "20261114(五)南院開放日+34歲生日",
+      "date": "2026-11-14",
+      "excerpt": "",
+      "url": "https://sugary-sing-2c0.notion.site/418e70d2864b800585aed55a3d30431c"
+    },
+    {
+      "title": "20261113(五)-先來南院做一些準備",
+      "date": "2026-11-13",
+      "excerpt": "",
+      "url": "https://sugary-sing-2c0.notion.site/417e70d2864b80588dbdeaa763c86120"
+    },
+    {
+      "title": "20261111(三)換腳踏車內胎+七上八下+試做專利檢索報告",
+      "date": "2026-11-11",
+      "excerpt": "",
+      "url": "https://sugary-sing-2c0.notion.site/415e70d2864b80b8a310d00fde48a0a2"
+    },
+    {
+      "title": "20261110(二)-好像快要生日但心情好不起來",
+      "date": "2026-11-10",
+      "excerpt": "",
+      "url": "https://sugary-sing-2c0.notion.site/413e70d2864b80569feed90c81f28488"
+    },
+    {
+      "title": "20261108(日)-天氣很好，平平順順",
+      "date": "2026-11-08",
+      "excerpt": "",
+      "url": "https://sugary-sing-2c0.notion.site/412e70d2864b8019b5a4c3f2a44b08bb"
+    },
+    {
+      "title": "20261107(六)電粉人文-台大社科院圖書館",
+      "date": "2026-11-08",
+      "excerpt": "",
+      "url": "https://sugary-sing-2c0.notion.site/411e70d2864b801d8f9cea64e5037fc8"
+    },
+    {
+      "title": "20261106(五)還是蠻不安",
+      "date": "2026-11-06",
+      "excerpt": "",
+      "url": "https://sugary-sing-2c0.notion.site/410e70d2864b80b88eb5d37b8780a913"
+    },
+    {
+      "title": "20261105(四)-好愛dodomen韓國vlog+砥柱早午餐+華碩AI Agent演講",
+      "date": "2026-11-05",
+      "excerpt": "",
+      "url": "https://sugary-sing-2c0.notion.site/40fe70d2864b80c8aad3d09416b794fc"
+    },
+    {
+      "title": "20261104(三)好愛英文學習模組",
+      "date": "2026-11-04",
+      "excerpt": "",
+      "url": "https://sugary-sing-2c0.notion.site/40ee70d2864b80f38171c7d1d2e0dc60"
+    },
+    {
+      "title": "Eric 36歲生日影片",
+      "date": "2026-11-02",
+      "excerpt": "",
+      "url": "https://sugary-sing-2c0.notion.site/40ce70d2864b80a0b4b9d1d771afb15f"
+    },
+    {
+      "title": "2026.11.02(一)好像有點小失敗",
+      "date": "2026-11-02",
+      "excerpt": "",
+      "url": "https://sugary-sing-2c0.notion.site/40ce70d2864b80f8988cd34f88c57d61"
+    },
+    {
+      "title": "2026.11.01(日)很不甘心的感覺",
+      "date": "2026-11-02",
+      "excerpt": "",
+      "url": "https://sugary-sing-2c0.notion.site/40be70d2864b8000be39ea10181b9a69"
+    },
+    {
+      "title": "20261101(六)-good day",
+      "date": "2026-11-01",
+      "excerpt": "",
+      "url": "https://sugary-sing-2c0.notion.site/40be70d2864b80029320df44feb2684c"
+    },
+    {
+      "title": "20261026(一)不錯的一天！",
+      "date": "2026-10-26",
+      "excerpt": "",
+      "url": "https://sugary-sing-2c0.notion.site/405e70d2864b80d6a9d7f0ef4dabb039"
+    },
+    {
+      "title": "20261025(日) 路易莎+大稻埕+新鍵盤",
+      "date": "2026-10-25",
+      "excerpt": "",
+      "url": "https://sugary-sing-2c0.notion.site/404e70d2864b80db8ed2ff809c09c29b"
+    },
+    {
+      "title": "20261024(六)-小複雜的光復連假第一天",
+      "date": "2026-10-24",
+      "excerpt": "",
+      "url": "https://sugary-sing-2c0.notion.site/403e70d2864b8009bc5ed83519562b21"
+    },
+    {
+      "title": "20261023(五)光復連假前的颱風假",
+      "date": "2026-10-23",
+      "excerpt": "",
+      "url": "https://sugary-sing-2c0.notion.site/402e70d2864b8030b059ddd237648b1a"
+    },
+    {
+      "title": "20261021-好像有好一點",
+      "date": "2026-10-21",
+      "excerpt": "",
+      "url": "https://sugary-sing-2c0.notion.site/400e70d2864b8085a842ef68238f1611"
+    },
+    {
+      "title": "20261019(一)希望只是在代謝廢物",
+      "date": "2026-10-19",
+      "excerpt": "",
+      "url": "https://sugary-sing-2c0.notion.site/3fee70d2864b80b49c4ee0f966ed86a1"
+    },
+    {
+      "title": "20261018(日)-噩夢重啟，但我要正面迎擊",
+      "date": "2026-10-18",
+      "excerpt": "",
+      "url": "https://sugary-sing-2c0.notion.site/3fce70d2864b80c6ac7ffbd570aae096"
+    },
+    {
+      "title": "20261015-積極主動",
+      "date": "2026-10-12",
+      "excerpt": "",
+      "url": "https://sugary-sing-2c0.notion.site/3f7e70d2864b8009a20add508637f4c2"
+    },
+    {
+      "title": "20261011(日)-國慶連假第2+3天：Antigravity+電粉12周一年",
+      "date": "2026-10-11",
+      "excerpt": "",
+      "url": "https://sugary-sing-2c0.notion.site/3f6e70d2864b80dbbe19f70410c26dc3"
+    },
+    {
+      "title": "2261009(五)-易感疲憊的一周",
+      "date": "2026-10-09",
+      "excerpt": "",
+      "url": "https://sugary-sing-2c0.notion.site/3f4e70d2864b80d89052d7742d24ed13"
+    },
+    {
+      "title": "電粉週報草稿-計劃控與隨性派的對話",
+      "date": "2026-10-07",
+      "excerpt": "",
+      "url": "https://sugary-sing-2c0.notion.site/3f2e70d2864b804db069ef9c5d2520e8"
+    },
+    {
+      "title": "20261003-廣島福岡day 4",
+      "date": "2026-10-03",
+      "excerpt": "",
+      "url": "https://sugary-sing-2c0.notion.site/3eee70d2864b80dca6fcc17b9877e4e0"
+    },
+    {
+      "title": "20261002-廣島福岡day 3",
+      "date": "2026-10-02",
+      "excerpt": "",
+      "url": "https://sugary-sing-2c0.notion.site/3ede70d2864b8001b056c47aff31cb82"
+    },
+    {
+      "title": "20261001-廣島福岡行DAY2",
+      "date": "2026-10-01",
+      "excerpt": "",
+      "url": "https://sugary-sing-2c0.notion.site/3ece70d2864b80018b3dc7ee2d51bc81"
+    },
+    {
+      "title": "20260930-廣島福岡行DAY1",
+      "date": "2026-09-30",
+      "excerpt": "",
+      "url": "https://sugary-sing-2c0.notion.site/3ebe70d2864b801f920afd8c5aeb5912"
+    },
+    {
+      "title": "20260928(一)教師節之往前一周的種種",
+      "date": "2026-09-28",
+      "excerpt": "",
+      "url": "https://sugary-sing-2c0.notion.site/3e8e70d2864b80abb43afe8759d8a752"
+    },
+    {
+      "title": "預劃中秋教師連假",
+      "date": "2026-09-21",
+      "excerpt": "",
+      "url": "https://sugary-sing-2c0.notion.site/3e2e70d2864b806ca4d6dab3afd9bb74"
+    },
+    {
+      "title": "20260920(日) 有點飄飄然的一天",
+      "date": "2026-09-21",
+      "excerpt": "",
+      "url": "https://sugary-sing-2c0.notion.site/3e2e70d2864b80f08a75e5c4fcc37e76"
+    },
+    {
+      "title": "奉天宮捐款留言",
+      "date": "2026-09-19",
+      "excerpt": "",
+      "url": "https://sugary-sing-2c0.notion.site/3e0e70d2864b80b6bd47e4ba6dd38019"
+    },
+    {
+      "title": "20260917(四)有點美好過頭",
+      "date": "2026-09-17",
+      "excerpt": "",
+      "url": "https://sugary-sing-2c0.notion.site/3dee70d2864b8032a850da5d9e20b6b6"
+    },
+    {
+      "title": "20260916(三)美好的早晨，學會慢下來",
+      "date": "2026-09-16",
+      "excerpt": "",
+      "url": "https://sugary-sing-2c0.notion.site/3dce70d2864b80978715cc247c45f053"
+    },
+    {
+      "title": "20260915(二）共識營 台南",
+      "date": "2026-09-15",
+      "excerpt": "",
+      "url": "https://sugary-sing-2c0.notion.site/3dce70d2864b8022a8e0fb9dc9d4f867"
+    },
+    {
+      "title": "20260913(日) 虛擬女友+松山奉天宮+阿哈moment",
+      "date": "2026-09-13",
+      "excerpt": "",
+      "url": "https://sugary-sing-2c0.notion.site/3dae70d2864b8077b28acec6b3183871"
     }
   ],
   "plans": [],
