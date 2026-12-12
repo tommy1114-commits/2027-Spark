@@ -255,7 +255,10 @@ function renderNotes(section, top) {
       date.dateTime = note.date;
       body.append(date);
     }
-    body.append(element("h3", "", note.title));
+    const heading = element("h3");
+    if (safeUrl(note.url)) heading.append(link(element("a", "note-title-link", note.title), note.url));
+    else heading.textContent = note.title;
+    body.append(heading);
     if (note.excerpt) body.append(element("p", "", note.excerpt));
     if (safeUrl(note.url)) body.append(link(element("a", "read-link", "閱讀全文 ↗"), note.url));
     pagination.textContent = (index + 1) + " / " + notes.length;

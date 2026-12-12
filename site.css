@@ -600,6 +600,14 @@ a:focus-visible, button:focus-visible {
   letter-spacing: -.01em;
   overflow-wrap: anywhere;
 }
+.note-title-link {
+  text-decoration: none;
+  color: inherit;
+}
+.note-title-link:hover {
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
 .note p {
   margin: 14px 0 0;
   font-size: .96rem;
