@@ -5,32 +5,60 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="description" content="2027 Spark，生活、札記與正在做的事。">
   <title>2027 Spark</title>
-  <link rel="icon" href="./spark.png" type="image/png">
+  <link rel="icon" href="./spark-mark.svg" type="image/svg+xml">
+  <link rel="alternate icon" href="./spark.png" type="image/png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@700;800;900&family=Noto+Sans+TC:wght@400;500;700;900&family=Noto+Serif+TC:wght@600;700;900&display=swap">
   <link rel="stylesheet" href="./site.css">
   <script defer src="./content.js"></script>
   <script defer src="./site.js"></script>
 </head>
 <body>
   <a class="skip" href="#main">跳到主要內容</a>
-  <header class="masthead shell">
-    <a class="brand" href="./index.html"><span aria-hidden="true">✳</span> <span id="brand">2027 Spark</span></a>
-    <div class="masthead-actions">
-      <time id="today"></time>
-      <a class="editor-link" href="http://127.0.0.1:2727/" target="_blank" rel="noopener noreferrer">編輯後台 <span aria-hidden="true">↗</span></a>
+  <header class="masthead-bar">
+    <div class="masthead shell">
+      <a class="brand" href="./index.html" aria-label="2027 Spark 首頁">
+        <img class="brand-mark" src="./spark-mark.svg" alt="" width="30" height="30">
+        <span id="brand" class="brand-wordmark">SPARK</span>
+      </a>
+      <div class="masthead-actions">
+        <nav id="quick-nav" class="quick-nav" aria-label="首頁區塊"></nav>
+        <time id="today" class="date-pill"></time>
+        <a class="editor-link" href="http://127.0.0.1:2727/" target="_blank" rel="noopener noreferrer">編輯後台 <span aria-hidden="true">↗</span></a>
+      </div>
     </div>
   </header>
+
   <main id="main" class="shell">
     <section id="hero" class="hero" aria-labelledby="title">
-      <img id="cover" class="cover" alt="" hidden>
-      <span class="orb" aria-hidden="true"></span>
       <div class="hero-copy">
-        <span id="season" class="season"></span>
-        <h1 id="title">2027 Spark</h1>
+        <time id="hero-date" class="hero-date"></time>
+        <h1 id="title">2027 SPARK</h1>
         <p id="subtitle"></p>
       </div>
+      <div class="hero-photo-wrap">
+        <span class="hero-tape" aria-hidden="true"></span>
+        <div class="hero-photo-frame">
+          <img id="cover" class="cover" src="./sample-taipei-street.jpg" alt="">
+          <aside id="season-tag" class="season-tag" aria-label="節氣與日期">
+            <span id="season-kicker" class="season-kicker">節氣</span>
+            <strong id="season" class="season-name"></strong>
+            <span id="season-meta" class="season-meta"></span>
+            <span id="season-short" class="season-short"></span>
+          </aside>
+        </div>
+      </div>
     </section>
+
     <div id="sections" class="sections"></div>
   </main>
-  <footer class="shell foot"><span aria-hidden="true">✳</span> <span id="foot-title">2027 Spark</span></footer>
+
+  <footer class="foot-bar">
+    <div class="shell foot">
+      <span id="foot-title" class="foot-title">2027 SPARK</span>
+      <a class="foot-editor-link" href="http://127.0.0.1:2727/" target="_blank" rel="noopener noreferrer">編輯後台 <span aria-hidden="true">↗</span></a>
+    </div>
+  </footer>
 </body>
 </html>
