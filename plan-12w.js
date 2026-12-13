@@ -356,11 +356,28 @@
     });
   }
 
+  function syncViewportHeight() {
+    if (!overlay || overlay.hidden || !window.visualViewport) return;
+    if (window.matchMedia("(max-width: 700px)").matches) {
+      overlay.style.height = Math.round(window.visualViewport.height) + "px";
+      overlay.style.top = Math.round(window.visualViewport.offsetTop) + "px";
+      modal.style.height = Math.round(window.visualViewport.height) + "px";
+    } else {
+      overlay.style.removeProperty("height");
+      overlay.style.removeProperty("top");
+      modal.style.removeProperty("height");
+    }
+  }
+
   function openModal(index) {
     const content = app.getContent();
     const plan = content?.plans?.[index];
     if (!plan) return;
-    if (!overlay) buildModal();
+    if (!overlay) {
+      buildModal();
+      window.visualViewport?.addEventListener("resize", syncViewportHeight);
+      window.visualViewport?.addEventListener("scroll", syncViewportHeight);
+    }
     activeIndex = index;
     draft12w = normalize12w(plan.plan12w);
     dirty = false;
@@ -369,15 +386,23 @@
     renderBody();
     updateSummaryBar();
     overlay.hidden = false;
-    document.body.style.overflow = "hidden";
+    document.body.classList.add("modal-open");
+    syncViewportHeight();
   }
 
   function closeModal() {
     if (dirty && !confirm("這份 12 週計畫有尚未儲存的變更，確定要放棄並關閉嗎？")) return;
     dirty = false;
     activeIndex = -1;
-    if (overlay) overlay.hidden = true;
-    document.body.style.overflow = "";
+    if (overlay) {
+      overlay.hidden = true;
+      overlay.style.removeProperty("height");
+      overlay.style.removeProperty("top");
+      modal.style.removeProperty("height");
+    }
+    if (!document.querySelector(".ce-drawer:not([hidden])")) {
+      document.body.classList.remove("modal-open");
+    }
   }
 
   window.addEventListener("spark-open-plan", event => {

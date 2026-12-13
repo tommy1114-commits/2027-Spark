@@ -566,14 +566,26 @@
     document.body.append(backdrop, drawer);
   }
 
+  function syncViewportHeight() {
+    if (!drawer || drawer.hidden || !window.visualViewport) return;
+    drawer.style.height = Math.round(window.visualViewport.height) + "px";
+    drawer.style.top = Math.round(window.visualViewport.offsetTop) + "px";
+  }
+
   function openDrawer() {
-    if (!drawer) buildDrawer();
+    if (!drawer) {
+      buildDrawer();
+      window.visualViewport?.addEventListener("resize", syncViewportHeight);
+      window.visualViewport?.addEventListener("scroll", syncViewportHeight);
+    }
     snapshot = clone(app.getContent());
     draft = clone(snapshot);
     dirty = false;
     activeTab = app.getApiUrl() && getPassword() ? "notes" : "cloud";
     backdrop.hidden = false;
     drawer.hidden = false;
+    document.body.classList.add("modal-open");
+    syncViewportHeight();
     setStatus(app.getApiUrl() ? "修改會即時預覽，確認後按下方按鈕儲存到 Google 試算表。" : "請先貼上 Google Apps Script 部署網址與編輯密碼。");
     refreshButtons();
     renderTab();
@@ -586,8 +598,15 @@
     }
     dirty = false;
     app.setSeasonPreview("");
-    if (drawer) drawer.hidden = true;
+    if (drawer) {
+      drawer.hidden = true;
+      drawer.style.removeProperty("height");
+      drawer.style.removeProperty("top");
+    }
     if (backdrop) backdrop.hidden = true;
+    if (!document.querySelector(".p12-overlay:not([hidden])")) {
+      document.body.classList.remove("modal-open");
+    }
   }
 
   document.getElementById("open-cloud-editor")?.addEventListener("click", openDrawer);
