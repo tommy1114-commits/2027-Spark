@@ -368,7 +368,7 @@ function renderPlans(section) {
     return;
   }
   const list = element("ul", "plan-list");
-  plans.slice(0, 3).forEach(plan => {
+  plans.forEach(plan => {
     const planIndex = current.plans.indexOf(plan);
     const row = element("li", "plan-item");
     const head = element("div", "plan-head");

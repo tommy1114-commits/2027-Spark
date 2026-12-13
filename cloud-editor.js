@@ -240,14 +240,25 @@
     apiLabel.append(el("span", "", "Apps Script 部署網址（/exec）"), apiInput);
 
     const passLabel = el("label", "ce-field");
+    const passWrap = el("div", "ce-notion-row");
     const passInput = el("input");
     passInput.type = "password";
     passInput.placeholder = "輸入你在 Code.gs 設定的 EDIT_PASSWORD";
+    passInput.autocomplete = "off";
+    passInput.autocapitalize = "off";
+    passInput.autocorrect = "off";
+    passInput.spellcheck = false;
     passInput.value = getPassword();
     passInput.addEventListener("input", () => {
       setPassword(passInput.value);
     });
-    passLabel.append(el("span", "", "編輯密碼（只存在這台裝置，不會公開）"), passInput);
+    const togglePassBtn = btn("顯示", () => {
+      const showing = passInput.type === "text";
+      passInput.type = showing ? "password" : "text";
+      togglePassBtn.textContent = showing ? "顯示" : "隱藏";
+    }, "ce-btn ce-btn-sm");
+    passWrap.append(passInput, togglePassBtn);
+    passLabel.append(el("span", "", "編輯密碼（只存在這台裝置，不會公開）"), passWrap);
 
     const row = el("div", "ce-btn-row");
     const reloadBtn = btn("從試算表重新載入", async () => {
@@ -389,7 +400,7 @@
 
   function renderPlansTab() {
     bodyEl.append(el("h3", "ce-section-title", "想做的事"));
-    bodyEl.append(el("p", "ce-hint", "首頁會顯示前 3 件事（桌面橫排、手機堆疊）。"));
+    bodyEl.append(el("p", "ce-hint", "首頁會顯示全部事項（桌面每列 3 項自動換行、手機垂直堆疊），點項目可展開 12 週拆解。"));
     draft.plans ||= [];
     draft.plans.forEach((row, index) => {
       const { details, summary } = makeGroup(draft.plans, row, index, row.title || "未命名事項");
