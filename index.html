@@ -13,6 +13,7 @@
   <link rel="stylesheet" href="./site.css">
   <script defer src="./content.js"></script>
   <script defer src="./site.js"></script>
+  <script defer src="./cloud-editor.js"></script>
 </head>
 <body>
   <a class="skip" href="#main">跳到主要內容</a>
@@ -25,7 +26,7 @@
       <div class="masthead-actions">
         <nav id="quick-nav" class="quick-nav" aria-label="首頁區塊"></nav>
         <time id="today" class="date-pill"></time>
-        <a class="editor-link" href="http://127.0.0.1:2727/" target="_blank" rel="noopener noreferrer">編輯後台 <span aria-hidden="true">↗</span></a>
+        <button type="button" id="open-cloud-editor" class="editor-link">雲端編輯</button>
       </div>
     </div>
   </header>
@@ -57,7 +58,7 @@
   <footer class="foot-bar">
     <div class="shell foot">
       <span id="foot-title" class="foot-title">2027 SPARK</span>
-      <a class="foot-editor-link" href="http://127.0.0.1:2727/" target="_blank" rel="noopener noreferrer">編輯後台 <span aria-hidden="true">↗</span></a>
+      <button type="button" id="foot-cloud-editor" class="foot-editor-link">雲端編輯</button>
     </div>
   </footer>
 </body>

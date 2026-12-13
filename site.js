@@ -48,8 +48,14 @@ function safeUrl(value) {
 }
 
 function imageSource(value) {
-  if (/^data:image\/(?:png|jpeg|webp|gif|avif|svg\+xml);base64,[A-Za-z0-9+/]+=*$/i.test(value || "")) return value;
-  return "";
+  const trimmed = (value || "").trim();
+  if (!trimmed) return "";
+  if (/^data:image\/(?:png|jpeg|webp|gif|avif|svg\+xml);base64,[A-Za-z0-9+/]+=*$/i.test(trimmed)) return trimmed;
+  const driveFile = trimmed.match(/^https:\/\/drive\.google\.com\/file\/d\/([A-Za-z0-9_-]+)/i) ||
+    trimmed.match(/^https:\/\/drive\.google\.com\/open\?id=([A-Za-z0-9_-]+)/i);
+  if (driveFile) return "https://lh3.googleusercontent.com/d/" + driveFile[1];
+  const valid = safeUrl(trimmed);
+  return valid || "";
 }
 
 function link(el, value) {
@@ -464,7 +470,96 @@ if (isPreview) {
   $("hero").append(bannerEdit);
 }
 
+const CLOUD_API_KEY = "spark-cloud-api";
+const CLOUD_CACHE_KEY = "spark-cloud-cache";
+const CLOUD_UPDATED_KEY = "spark-cloud-updated";
+
+function getCloudApiUrl() {
+  try {
+    const saved = localStorage.getItem(CLOUD_API_KEY);
+    if (saved) return saved;
+  } catch {}
+  return safeUrl(window.SPARK_CONTENT?.cloudApiUrl || "");
+}
+
+function setCloudApiUrl(value) {
+  const clean = safeUrl((value || "").trim());
+  try {
+    if (clean) localStorage.setItem(CLOUD_API_KEY, clean);
+    else localStorage.removeItem(CLOUD_API_KEY);
+  } catch {}
+  return clean;
+}
+
+function saveCloudCache(apiUrl, data, updatedAt) {
+  try {
+    localStorage.setItem(CLOUD_CACHE_KEY, JSON.stringify({ apiUrl, content: data }));
+    if (updatedAt) localStorage.setItem(CLOUD_UPDATED_KEY, updatedAt);
+  } catch {}
+}
+
+function loadCloudCache(apiUrl) {
+  if (!apiUrl) return null;
+  try {
+    const parsed = JSON.parse(localStorage.getItem(CLOUD_CACHE_KEY) || "null");
+    if (parsed && parsed.apiUrl === apiUrl && parsed.content && Array.isArray(parsed.content.sections)) {
+      return parsed.content;
+    }
+  } catch {}
+  return null;
+}
+
+async function syncFromCloud() {
+  const apiUrl = getCloudApiUrl();
+  if (!apiUrl) return { ok: false, unconfigured: true };
+  const sep = apiUrl.includes("?") ? "&" : "?";
+  const response = await fetch(apiUrl + sep + "action=get&t=" + Date.now(), { cache: "no-store" });
+  const data = await response.json();
+  if (!data.ok) throw new Error(data.error || "無法讀取雲端資料");
+  if (data.hasData && data.content && Array.isArray(data.content.sections)) {
+    current = data.content;
+    saveCloudCache(apiUrl, current, data.updatedAt || "");
+    render();
+  }
+  return data;
+}
+
+if (!isPreview) {
+  const params = new URLSearchParams(location.search);
+  const apiParam = params.get("api");
+  if (apiParam && safeUrl(apiParam)) {
+    setCloudApiUrl(apiParam);
+    params.delete("api");
+    const nextUrl = location.pathname + (params.toString() ? "?" + params.toString() : "") + location.hash;
+    try { history.replaceState(null, "", nextUrl); } catch {}
+  }
+  const activeApi = getCloudApiUrl();
+  const cached = loadCloudCache(activeApi);
+  if (cached) current = cached;
+}
+
+window.SPARK_APP = {
+  isPreview,
+  getContent: () => current,
+  setContent: (next, { cache = false, updatedAt = "" } = {}) => {
+    current = next;
+    if (cache) saveCloudCache(getCloudApiUrl(), current, updatedAt);
+    render();
+  },
+  setSeasonPreview: season => {
+    seasonPreview = season || "";
+    updateHeader();
+  },
+  getApiUrl: getCloudApiUrl,
+  setApiUrl: setCloudApiUrl,
+  getUpdatedAt: () => { try { return localStorage.getItem(CLOUD_UPDATED_KEY) || ""; } catch { return ""; } },
+  syncFromCloud
+};
+
 render();
+if (!isPreview && getCloudApiUrl()) {
+  syncFromCloud().catch(() => {});
+}
 setInterval(updateHeader, 30000);
 reducedMotion.addEventListener("change", render);
 

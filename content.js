@@ -1,4 +1,5 @@
 window.SPARK_CONTENT = {
+  "cloudApiUrl": "",
   "title": "2027 Spark",
   "subtitle": "生活、札記與正在做的事",
   "autoSeason": true,
