@@ -349,6 +349,18 @@ function renderNotes(section, top) {
   playState();
 }
 
+function countPlan12w(plan) {
+  const p = plan?.plan12w;
+  if (!p || typeof p !== "object") return null;
+  const keys = Array.isArray(p.keyActions) ? p.keyActions : [];
+  const acts = Array.isArray(p.actions) ? p.actions : [];
+  const total = keys.length + acts.length;
+  const done = keys.filter(i => i.done).length + acts.filter(i => i.done).length;
+  const hasDetail = Boolean((p.goal || "").trim() || (p.vision || "").trim() || total > 0 || (p.review || "").trim());
+  if (!hasDetail) return null;
+  return { keysTotal: keys.length, keysDone: keys.filter(i => i.done).length, actsTotal: acts.length, actsDone: acts.filter(i => i.done).length, total, done };
+}
+
 function renderPlans(section) {
   const plans = current.plans.filter(plan => plan.title.trim());
   if (!plans.length) {
@@ -357,11 +369,45 @@ function renderPlans(section) {
   }
   const list = element("ul", "plan-list");
   plans.slice(0, 3).forEach(plan => {
-    const row = element("li");
-    const title = element(safeUrl(plan.url) ? "a" : "strong", "plan-title", plan.title);
-    if (title.tagName === "A") link(title, plan.url);
-    row.append(title);
+    const planIndex = current.plans.indexOf(plan);
+    const row = element("li", "plan-item");
+    const head = element("div", "plan-head");
+    const openBtn = element("button", "plan-open-btn", plan.title);
+    openBtn.type = "button";
+    openBtn.setAttribute("aria-label", "開啟「" + plan.title + "」的 12 週計畫");
+    openBtn.addEventListener("click", () => {
+      if (isPreview) {
+        notifyEditor("spark-select", { id: "plans" });
+      } else {
+        window.dispatchEvent(new CustomEvent("spark-open-plan", { detail: { index: planIndex } }));
+      }
+    });
+    head.append(openBtn);
+    if (safeUrl(plan.url)) {
+      const ext = link(element("a", "plan-ext-link", "↗"), plan.url);
+      ext.title = "開啟相關網址";
+      ext.setAttribute("aria-label", "開啟「" + plan.title + "」的相關網址");
+      head.append(ext);
+    }
+    row.append(head);
     if (plan.next.trim()) row.append(element("p", "", plan.next));
+
+    const stats = countPlan12w(plan);
+    const badge = element("button", "plan-12w-chip");
+    badge.type = "button";
+    if (stats && stats.total > 0) {
+      const pct = Math.round((stats.done / stats.total) * 100);
+      badge.textContent = `12週 · 關鍵 ${stats.keysDone}/${stats.keysTotal} · 行動 ${stats.actsDone}/${stats.actsTotal} (${pct}%)`;
+    } else if (stats) {
+      badge.textContent = "12週目標已設定 →";
+    } else {
+      badge.textContent = "拆解 12 週計畫 →";
+    }
+    badge.addEventListener("click", () => {
+      if (isPreview) notifyEditor("spark-select", { id: "plans" });
+      else window.dispatchEvent(new CustomEvent("spark-open-plan", { detail: { index: planIndex } }));
+    });
+    row.append(badge);
     list.append(row);
   });
   section.append(list);
