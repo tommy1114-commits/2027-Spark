@@ -26,7 +26,10 @@ const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
 const $ = id => document.getElementById(id);
 const isPreview = window.parent !== window && location.origin !== "null" &&
   new URLSearchParams(location.search).has("preview");
-let current = window.SPARK_CONTENT;
+function deepClone(value) {
+  return value && typeof value === "object" ? JSON.parse(JSON.stringify(value)) : value;
+}
+let current = deepClone(window.SPARK_CONTENT);
 let slideTimer;
 let seasonPreview = "";
 let editSelection = "";
@@ -349,65 +352,341 @@ function renderNotes(section, top) {
   playState();
 }
 
-function countPlan12w(plan) {
-  const p = plan?.plan12w;
-  if (!p || typeof p !== "object") return null;
-  const keys = Array.isArray(p.keyActions) ? p.keyActions : [];
-  const acts = Array.isArray(p.actions) ? p.actions : [];
-  const total = keys.length + acts.length;
-  const done = keys.filter(i => i.done).length + acts.filter(i => i.done).length;
-  const hasDetail = Boolean((p.goal || "").trim() || (p.vision || "").trim() || total > 0 || (p.review || "").trim());
-  if (!hasDetail) return null;
-  return { keysTotal: keys.length, keysDone: keys.filter(i => i.done).length, actsTotal: acts.length, actsDone: acts.filter(i => i.done).length, total, done };
+function computeWeekStatus(startDate, nowMs = Date.now()) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(startDate || "")) {
+    return { state: "unset", label: "尚未設定起始日" };
+  }
+  const check = new Date(startDate + "T00:00:00Z");
+  if (isNaN(check) || check.toISOString().slice(0, 10) !== startDate) {
+    return { state: "unset", label: "尚未設定起始日" };
+  }
+  const todayIso = localDate.format(new Date(nowMs));
+  const todayStart = new Date(todayIso + "T00:00:00+08:00").getTime();
+  const targetStart = new Date(startDate + "T00:00:00+08:00").getTime();
+  const diffDays = Math.round((todayStart - targetStart) / 86400000);
+  if (diffDays < 0) {
+    return { state: "upcoming", label: "距離開始還有 " + Math.abs(diffDays) + " 天" };
+  }
+  const weekNum = Math.floor(diffDays / 7) + 1;
+  if (weekNum > 12) {
+    return { state: "done", label: "12 週已完成 · 可回顧結案" };
+  }
+  return { state: "active", label: "第 " + weekNum + " / 12 週" };
 }
 
-function renderPlans(section) {
-  const plans = current.plans.filter(plan => plan.title.trim());
-  if (!plans.length) {
-    section.append(element("p", "empty", "想做的事和下一步會顯示在這裡。"));
+function normalizeGoal12wItem(raw) {
+  const src = raw && typeof raw === "object" ? raw : {};
+  return {
+    title: typeof src.title === "string" ? src.title : "",
+    vision: typeof src.vision === "string" ? src.vision : "",
+    goal: typeof src.goal === "string" ? src.goal : "",
+    startDate: typeof src.startDate === "string" ? src.startDate : "",
+    url: typeof src.url === "string" ? src.url : "",
+    keyActions: Array.isArray(src.keyActions)
+      ? src.keyActions.map(k => ({
+          text: typeof k?.text === "string" ? k.text : "",
+          cadence: typeof k?.cadence === "string" ? k.cadence : "",
+          done: Boolean(k?.done)
+        }))
+      : [],
+    actions: Array.isArray(src.actions)
+      ? src.actions.map(a => ({
+          text: typeof a?.text === "string" ? a.text : "",
+          week: typeof a?.week === "string" ? a.week : "",
+          done: Boolean(a?.done)
+        }))
+      : [],
+    review: typeof src.review === "string" ? src.review : ""
+  };
+}
+
+function normalizePlanItem(raw) {
+  const src = raw && typeof raw === "object" ? raw : {};
+  let keyActions = [];
+  if (Array.isArray(src.keyActions)) {
+    keyActions = src.keyActions.map(k => ({
+      text: typeof k?.text === "string" ? k.text : (typeof k === "string" ? k : ""),
+      done: Boolean(k?.done)
+    }));
+  } else if (typeof src.next === "string" && src.next.trim()) {
+    keyActions = [{ text: src.next.trim(), done: false }];
+  }
+  const validStatuses = new Set(["", "todo", "doing", "done"]);
+  return {
+    title: typeof src.title === "string" ? src.title : "",
+    timeframe: typeof src.timeframe === "string" ? src.timeframe : "",
+    status: validStatuses.has(src.status) ? src.status : "",
+    note: typeof src.note === "string" ? src.note : "",
+    url: typeof src.url === "string" ? src.url : "",
+    keyActions
+  };
+}
+
+function hasLegacyPlan12w(plan12w) {
+  if (!plan12w || typeof plan12w !== "object") return false;
+  return Boolean(
+    (plan12w.vision || "").trim() ||
+    (plan12w.goal || "").trim() ||
+    (plan12w.startDate || "").trim() ||
+    (plan12w.review || "").trim() ||
+    (Array.isArray(plan12w.keyActions) && plan12w.keyActions.some(k => (k?.text || "").trim())) ||
+    (Array.isArray(plan12w.actions) && plan12w.actions.some(a => (a?.text || "").trim()))
+  );
+}
+
+function ensureContentSchema(raw) {
+  if (!raw || typeof raw !== "object") return raw;
+  const hadGoalsKey = Array.isArray(raw.goals12w);
+  raw.goals12w = hadGoalsKey ? raw.goals12w.map(normalizeGoal12wItem) : [];
+
+  if (!hadGoalsKey && Array.isArray(raw.plans)) {
+    for (const plan of raw.plans) {
+      if (hasLegacyPlan12w(plan?.plan12w)) {
+        raw.goals12w.push(normalizeGoal12wItem({
+          ...plan.plan12w,
+          title: (plan.title || "").trim() || (plan.plan12w.goal || "").trim() || "12 週目標",
+          url: plan.url || ""
+        }));
+      }
+    }
+  }
+
+  raw.plans = Array.isArray(raw.plans) ? raw.plans.map(normalizePlanItem) : [];
+  raw.sections = Array.isArray(raw.sections) ? raw.sections : [];
+  if (!raw.sections.some(sec => sec && sec.id === "goals12w")) {
+    const entry = {
+      id: "goals12w",
+      title: "12 週一年目標",
+      visible: true,
+      tone: "paper",
+      width: "full"
+    };
+    const plansIdx = raw.sections.findIndex(sec => sec && sec.id === "plans");
+    if (plansIdx >= 0) raw.sections.splice(plansIdx, 0, entry);
+    else raw.sections.push(entry);
+  }
+  return raw;
+}
+
+function countGoal12w(goal) {
+  const keys = (Array.isArray(goal?.keyActions) ? goal.keyActions : []).filter(k => (k?.text || "").trim());
+  const acts = (Array.isArray(goal?.actions) ? goal.actions : []).filter(a => (a?.text || "").trim());
+  const keysDone = keys.filter(i => i.done).length;
+  const actsDone = acts.filter(i => i.done).length;
+  const total = keys.length + acts.length;
+  const done = keysDone + actsDone;
+  const pct = total ? Math.round((done / total) * 100) : 0;
+  return { keys, keysTotal: keys.length, keysDone, actsTotal: acts.length, actsDone, total, done, pct };
+}
+
+function renderGoals12w(section, top) {
+  const addBtn = element("button", "text-button", "+ 新增目標");
+  addBtn.type = "button";
+  addBtn.addEventListener("click", () => {
+    if (isPreview) notifyEditor("spark-select", { id: "goals12w" });
+    else window.dispatchEvent(new CustomEvent("spark-open-goal12w", { detail: { index: -1 } }));
+  });
+  top.append(addBtn);
+
+  const goals = (current.goals12w || []).filter(g => (g.title || "").trim());
+  if (!goals.length) {
+    const emptyWrap = element("div", "goal12w-empty");
+    emptyWrap.append(element("p", "empty", "把今年最重要的 1–3 個目標獨立拆成 12 週計畫，各自追蹤週次與執行率。"));
+    const cta = element("button", "goal12w-empty-cta", "+ 建立第一個 12 週目標");
+    cta.type = "button";
+    cta.addEventListener("click", () => {
+      if (isPreview) notifyEditor("spark-select", { id: "goals12w" });
+      else window.dispatchEvent(new CustomEvent("spark-open-goal12w", { detail: { index: -1 } }));
+    });
+    emptyWrap.append(cta);
+    section.append(emptyWrap);
     return;
   }
+
+  const grid = element("div", "goal12w-grid");
+  goals.forEach(goal => {
+    const goalIndex = current.goals12w.indexOf(goal);
+    const stats = countGoal12w(goal);
+    const week = computeWeekStatus(goal.startDate);
+
+    const card = element("article", "goal12w-card");
+    card.dataset.state = week.state;
+
+    const topRow = element("div", "goal12w-card-top");
+    const badge = element("span", "goal12w-week-badge", week.label);
+    badge.dataset.state = week.state;
+    const pctEl = element("span", "goal12w-pct", stats.total ? stats.pct + "%" : "未拆解");
+    topRow.append(badge, pctEl);
+
+    const head = element("div", "goal12w-card-head");
+    const titleBtn = element("button", "goal12w-title-btn", goal.title);
+    titleBtn.type = "button";
+    titleBtn.setAttribute("aria-label", "開啟「" + goal.title + "」的 12 週計畫");
+    titleBtn.addEventListener("click", () => {
+      if (isPreview) notifyEditor("spark-select", { id: "goals12w" });
+      else window.dispatchEvent(new CustomEvent("spark-open-goal12w", { detail: { index: goalIndex } }));
+    });
+    head.append(titleBtn);
+    if (safeUrl(goal.url)) {
+      const ext = link(element("a", "plan-ext-link", "↗"), goal.url);
+      ext.title = "開啟相關網址";
+      ext.setAttribute("aria-label", "開啟「" + goal.title + "」的相關網址");
+      head.append(ext);
+    }
+
+    card.append(topRow, head);
+    if ((goal.goal || "").trim()) {
+      card.append(element("p", "goal12w-summary", goal.goal));
+    }
+
+    const track = element("div", "goal12w-track");
+    const fill = element("div", "goal12w-fill");
+    fill.style.width = stats.pct + "%";
+    track.append(fill);
+    card.append(track);
+
+    if (stats.keys.length) {
+      const previewList = element("ul", "goal12w-key-preview");
+      stats.keys.slice(0, 3).forEach(item => {
+        const li = element("li", item.done ? "is-done" : "");
+        li.append(
+          element("span", "goal12w-check-mark", item.done ? "☑" : "☐"),
+          element("span", "goal12w-key-text", item.text)
+        );
+        if ((item.cadence || "").trim()) {
+          li.append(element("span", "goal12w-cadence", item.cadence));
+        }
+        previewList.append(li);
+      });
+      card.append(previewList);
+    }
+
+    const foot = element("div", "goal12w-card-foot");
+    const statText = stats.total
+      ? `關鍵 ${stats.keysDone}/${stats.keysTotal} · 行動 ${stats.actsDone}/${stats.actsTotal}`
+      : "點擊開始拆解關鍵行動與 W1–W12";
+    foot.append(element("span", "goal12w-stat", statText));
+    const openChip = element("button", "goal12w-open-chip", "開啟 12 週計畫 →");
+    openChip.type = "button";
+    openChip.addEventListener("click", () => {
+      if (isPreview) notifyEditor("spark-select", { id: "goals12w" });
+      else window.dispatchEvent(new CustomEvent("spark-open-goal12w", { detail: { index: goalIndex } }));
+    });
+    foot.append(openChip);
+    card.append(foot);
+
+    grid.append(card);
+  });
+  section.append(grid);
+}
+
+const PLAN_STATUS_LABELS = { todo: "準備中", doing: "進行中", done: "已完成" };
+
+function renderPlans(section, top) {
+  const rightWrap = element("div", "plan-top-actions");
+  const syncHint = element("span", "plan-sync-hint", "");
+  syncHint.setAttribute("role", "status");
+  syncHint.setAttribute("aria-live", "polite");
+  const manageBtn = element("button", "text-button", "+ 新增事項");
+  manageBtn.type = "button";
+  manageBtn.addEventListener("click", () => {
+    if (isPreview) notifyEditor("spark-select", { id: "plans" });
+    else window.dispatchEvent(new CustomEvent("spark-open-cloud-editor", { detail: { tab: "plans" } }));
+  });
+  rightWrap.append(syncHint, manageBtn);
+  top.append(rightWrap);
+
+  const plans = (current.plans || []).filter(plan => (plan.title || "").trim());
+  if (!plans.length) {
+    section.append(element("p", "empty", "想做的事、預計執行時間和關鍵行動會顯示在這裡。"));
+    return;
+  }
+
+  let hintTimer;
+  function flashSyncHint(text, isError = false) {
+    clearTimeout(hintTimer);
+    syncHint.textContent = text;
+    syncHint.dataset.error = String(Boolean(isError));
+    if (!isError && text) {
+      hintTimer = setTimeout(() => { syncHint.textContent = ""; }, 3200);
+    }
+  }
+
   const list = element("ul", "plan-list");
   plans.forEach(plan => {
-    const planIndex = current.plans.indexOf(plan);
-    const row = element("li", "plan-item");
+    const actions = (Array.isArray(plan.keyActions) ? plan.keyActions : []).filter(a => (a?.text || "").trim());
+    const doneCount = actions.filter(a => a.done).length;
+    const allDone = actions.length > 0 && doneCount === actions.length;
+    const effectiveStatus = plan.status || (allDone ? "done" : "");
+
+    const row = element("li", "plan-item" + (effectiveStatus === "done" ? " is-complete" : ""));
     const head = element("div", "plan-head");
-    const openBtn = element("button", "plan-open-btn", plan.title);
-    openBtn.type = "button";
-    openBtn.setAttribute("aria-label", "開啟「" + plan.title + "」的 12 週計畫");
-    openBtn.addEventListener("click", () => {
-      if (isPreview) {
-        notifyEditor("spark-select", { id: "plans" });
-      } else {
-        window.dispatchEvent(new CustomEvent("spark-open-plan", { detail: { index: planIndex } }));
-      }
-    });
-    head.append(openBtn);
     if (safeUrl(plan.url)) {
+      head.append(link(element("a", "plan-title-link", plan.title), plan.url));
       const ext = link(element("a", "plan-ext-link", "↗"), plan.url);
       ext.title = "開啟相關網址";
       ext.setAttribute("aria-label", "開啟「" + plan.title + "」的相關網址");
       head.append(ext);
+    } else {
+      head.append(element("strong", "plan-title", plan.title));
     }
     row.append(head);
-    if (plan.next.trim()) row.append(element("p", "", plan.next));
 
-    const stats = countPlan12w(plan);
-    const badge = element("button", "plan-12w-chip");
-    badge.type = "button";
-    if (stats && stats.total > 0) {
-      const pct = Math.round((stats.done / stats.total) * 100);
-      badge.textContent = `12週 · 關鍵 ${stats.keysDone}/${stats.keysTotal} · 行動 ${stats.actsDone}/${stats.actsTotal} (${pct}%)`;
-    } else if (stats) {
-      badge.textContent = "12週目標已設定 →";
-    } else {
-      badge.textContent = "拆解 12 週計畫 →";
+    const meta = element("div", "plan-meta");
+    if ((plan.timeframe || "").trim()) {
+      meta.append(element("span", "plan-timeframe", "預計 · " + plan.timeframe.trim()));
     }
-    badge.addEventListener("click", () => {
-      if (isPreview) notifyEditor("spark-select", { id: "plans" });
-      else window.dispatchEvent(new CustomEvent("spark-open-plan", { detail: { index: planIndex } }));
-    });
-    row.append(badge);
+    const statusChip = element("span", "plan-status-pill");
+    function updateStatusChip() {
+      const d = actions.filter(a => a.done).length;
+      const doneAll = actions.length > 0 && d === actions.length;
+      const eff = plan.status || (doneAll ? "done" : "");
+      row.classList.toggle("is-complete", eff === "done");
+      statusChip.dataset.status = eff || "progress";
+      const label = PLAN_STATUS_LABELS[eff] || "";
+      if (label && actions.length) statusChip.textContent = `${label} · ${d}/${actions.length}`;
+      else if (label) statusChip.textContent = label;
+      else if (actions.length) statusChip.textContent = `行動 ${d}/${actions.length}`;
+      else statusChip.textContent = "";
+      statusChip.hidden = !statusChip.textContent;
+    }
+    updateStatusChip();
+    if (!statusChip.hidden || meta.childElementCount) {
+      meta.append(statusChip);
+      row.append(meta);
+    }
+
+    if ((plan.note || "").trim()) {
+      row.append(element("p", "plan-note", plan.note));
+    }
+
+    if (actions.length) {
+      const actionList = element("ul", "plan-actions-list");
+      actions.forEach(action => {
+        const li = element("li", "plan-action-row" + (action.done ? " is-done" : ""));
+        const label = element("label", "plan-action-label");
+        const cb = element("input");
+        cb.type = "checkbox";
+        cb.checked = Boolean(action.done);
+        cb.disabled = isPreview;
+        cb.addEventListener("change", async () => {
+          action.done = cb.checked;
+          li.classList.toggle("is-done", action.done);
+          updateStatusChip();
+          if (isPreview) return;
+          flashSyncHint("儲存中…");
+          const res = await saveContentAuto(current, { rerender: false });
+          flashSyncHint(res.syncedCloud ? "已同步 ✓" : res.ok ? "已存本機" : "本機已更新（雲端同步失敗）", !res.ok);
+        });
+        label.append(cb, element("span", "plan-action-text", action.text));
+        li.append(label);
+        actionList.append(li);
+      });
+      row.append(actionList);
+    } else {
+      row.append(element("p", "plan-no-action", "尚未填寫關鍵行動"));
+    }
+
     list.append(row);
   });
   section.append(list);
@@ -429,9 +708,10 @@ function render() {
   container.dataset.layout = current.layout || "columns";
   container.replaceChildren();
 
-  const renderers = { apps: renderApps, shortcuts: renderShortcuts, notes: renderNotes, plans: renderPlans };
+  const renderers = { apps: renderApps, shortcuts: renderShortcuts, notes: renderNotes, goals12w: renderGoals12w, plans: renderPlans };
   for (const section of current.sections) {
     if (!section.visible) continue;
+    if (section.kind !== "links" && !renderers[section.id]) continue;
     const panel = element("section", "panel " + (section.kind === "links" ? "panel-custom" : "panel-" + section.id));
     panel.dataset.tone = section.tone || "paper";
     panel.dataset.width = section.width || "auto";
@@ -519,6 +799,24 @@ if (isPreview) {
 const CLOUD_API_KEY = "spark-cloud-api";
 const CLOUD_CACHE_KEY = "spark-cloud-cache";
 const CLOUD_UPDATED_KEY = "spark-cloud-updated";
+const CLOUD_PASS_KEY = "spark-cloud-password";
+
+function computeStaticFingerprint(raw) {
+  try {
+    if (!raw) return "";
+    return [
+      raw.title || "",
+      (raw.sections || []).map(s => s.id).join(","),
+      (raw.apps || []).length,
+      (raw.notes || []).length,
+      (raw.goals12w || []).length,
+      (raw.plans || []).length
+    ].join("|");
+  } catch {
+    return "";
+  }
+}
+const STATIC_FINGERPRINT = computeStaticFingerprint(window.SPARK_CONTENT);
 
 function getCloudApiUrl() {
   try {
@@ -537,22 +835,63 @@ function setCloudApiUrl(value) {
   return clean;
 }
 
+function getCloudPassword() {
+  try { return localStorage.getItem(CLOUD_PASS_KEY) || ""; } catch { return ""; }
+}
+
 function saveCloudCache(apiUrl, data, updatedAt) {
   try {
-    localStorage.setItem(CLOUD_CACHE_KEY, JSON.stringify({ apiUrl, content: data }));
+    localStorage.setItem(CLOUD_CACHE_KEY, JSON.stringify({
+      apiUrl: apiUrl || "",
+      staticFp: STATIC_FINGERPRINT,
+      content: data
+    }));
     if (updatedAt) localStorage.setItem(CLOUD_UPDATED_KEY, updatedAt);
   } catch {}
 }
 
 function loadCloudCache(apiUrl) {
-  if (!apiUrl) return null;
   try {
     const parsed = JSON.parse(localStorage.getItem(CLOUD_CACHE_KEY) || "null");
-    if (parsed && parsed.apiUrl === apiUrl && parsed.content && Array.isArray(parsed.content.sections)) {
+    if (!parsed || !parsed.content || !Array.isArray(parsed.content.sections)) return null;
+    if (apiUrl) {
+      return parsed.apiUrl === apiUrl ? parsed.content : null;
+    }
+    if (!parsed.apiUrl && parsed.staticFp === STATIC_FINGERPRINT) {
       return parsed.content;
     }
   } catch {}
   return null;
+}
+
+async function saveContentAuto(nextContent, { rerender = true } = {}) {
+  const source = nextContent === current ? current : deepClone(nextContent);
+  current = ensureContentSchema(source);
+  const apiUrl = getCloudApiUrl();
+  const password = getCloudPassword();
+
+  if (apiUrl && password) {
+    try {
+      const res = await fetch(apiUrl, {
+        method: "POST",
+        headers: { "Content-Type": "text/plain;charset=utf-8" },
+        body: JSON.stringify({ action: "save", password, content: current })
+      });
+      const data = await res.json();
+      if (!data.ok) throw new Error(data.error || "雲端寫入失敗");
+      saveCloudCache(apiUrl, current, data.updatedAt || new Date().toISOString());
+      if (rerender) render();
+      return { ok: true, syncedCloud: true, message: "已儲存並同步到 Google 試算表！" };
+    } catch (err) {
+      saveCloudCache(apiUrl, current);
+      if (rerender) render();
+      return { ok: false, syncedCloud: false, message: "本機已更新，但雲端同步失敗：" + (err.message || "請檢查設定") };
+    }
+  }
+
+  saveCloudCache(apiUrl, current);
+  if (rerender) render();
+  return { ok: true, syncedCloud: false, message: "已儲存於本機瀏覽器（設定右上角「雲端編輯」即可同步 Google 試算表）" };
 }
 
 async function syncFromCloud() {
@@ -563,7 +902,7 @@ async function syncFromCloud() {
   const data = await response.json();
   if (!data.ok) throw new Error(data.error || "無法讀取雲端資料");
   if (data.hasData && data.content && Array.isArray(data.content.sections)) {
-    current = data.content;
+    current = ensureContentSchema(data.content);
     saveCloudCache(apiUrl, current, data.updatedAt || "");
     render();
   }
@@ -584,11 +923,16 @@ if (!isPreview) {
   if (cached) current = cached;
 }
 
+current = ensureContentSchema(current);
+
 window.SPARK_APP = {
   isPreview,
+  ensureSchema: ensureContentSchema,
+  computeWeekStatus,
+  saveContentAuto,
   getContent: () => current,
   setContent: (next, { cache = false, updatedAt = "" } = {}) => {
-    current = next;
+    current = ensureContentSchema(deepClone(next));
     if (cache) saveCloudCache(getCloudApiUrl(), current, updatedAt);
     render();
   },
@@ -612,7 +956,7 @@ reducedMotion.addEventListener("change", render);
 if (isPreview) {
   addEventListener("message", event => {
     if (event.source !== window.parent || event.origin !== location.origin || event.data?.type !== "spark-preview") return;
-    current = event.data.content;
+    current = ensureContentSchema(event.data.content);
     seasonPreview = event.data.season;
     editSelection = event.data.selection;
     render();
@@ -620,7 +964,7 @@ if (isPreview) {
   addEventListener("click", event => {
     const anchor = event.target.closest("a:not(.skip)");
     if (anchor) event.preventDefault();
-    if (event.target.closest("button, .skip")) return;
+    if (event.target.closest("button, input, label, .skip")) return;
     const section = event.target.closest("[data-section]");
     if (section) notifyEditor("spark-select", { id: section.dataset.section });
     else if (event.target.closest("#hero")) notifyEditor("spark-select", { id: "banner" });

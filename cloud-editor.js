@@ -10,6 +10,7 @@
   const TABS = [
     ["cloud", "雲端"],
     ["notes", "札記"],
+    ["goals12w", "12 週目標"],
     ["plans", "想做的事"],
     ["apps", "App"],
     ["shortcuts", "捷徑"],
@@ -19,6 +20,7 @@
   const SEASONS = { spring: "春季", summer: "夏季", autumn: "秋季", winter: "冬季" };
   const TONES = [["paper", "紙白／預設"], ["warm", "亮彩強調"], ["cool", "清爽淺底"]];
   const WIDTHS = [["auto", "依預設"], ["half", "半欄"], ["full", "整欄"]];
+  const PLAN_STATUSES = [["", "自動（依勾選）"], ["todo", "準備中"], ["doing", "進行中"], ["done", "已完成"]];
 
   let drawer;
   let backdrop;
@@ -77,6 +79,7 @@
 
   function refreshButtons() {
     if (!saveBtn) return;
+    saveBtn.textContent = app.getApiUrl() ? "儲存到 Google 試算表" : "暫存於本機（未設定試算表）";
     saveBtn.disabled = busy || !dirty;
   }
 
@@ -208,15 +211,60 @@
     return data;
   }
 
+  function cleanDraftForSave(src) {
+    const out = app.ensureSchema(clone(src));
+    out.plans = (out.plans || []).map(p => ({
+      ...p,
+      keyActions: (p.keyActions || []).filter(k => (k?.text || "").trim())
+    }));
+    out.goals12w = (out.goals12w || []).map(g => ({
+      ...g,
+      keyActions: (g.keyActions || []).filter(k => (k?.text || "").trim()),
+      actions: (g.actions || []).filter(a => (a?.text || "").trim())
+    }));
+    return out;
+  }
+
+  function preserveOpenIndices(beforeList, afterList) {
+    if (!Array.isArray(beforeList) || !Array.isArray(afterList)) return;
+    beforeList.forEach((item, idx) => {
+      if (openItems.has(item) && afterList[idx]) openItems.add(afterList[idx]);
+    });
+  }
+
+  function replaceDraftKeepingOpen(nextDraft) {
+    const prev = draft;
+    draft = clone(nextDraft);
+    if (prev) {
+      for (const key of ["notes", "goals12w", "plans", "apps", "shortcuts", "sections"]) {
+        preserveOpenIndices(prev[key], draft[key]);
+      }
+    }
+  }
+
   async function saveToCloud() {
     busy = true;
     refreshButtons();
+    const cleaned = cleanDraftForSave(draft);
+    if (!app.getApiUrl()) {
+      replaceDraftKeepingOpen(cleaned);
+      dirty = false;
+      snapshot = clone(draft);
+      app.setContent(draft, { cache: true });
+      renderTab();
+      setStatus("已暫存於本機瀏覽器！若要跨裝置同步，請至「雲端」分頁設定 Google 試算表。");
+      busy = false;
+      refreshButtons();
+      return;
+    }
     setStatus("正在儲存到 Google 試算表…");
     try {
-      const data = await callGas({ action: "save", content: draft });
+      const data = await callGas({ action: "save", content: cleaned });
+      replaceDraftKeepingOpen(cleaned);
       dirty = false;
       snapshot = clone(draft);
       app.setContent(draft, { cache: true, updatedAt: data.updatedAt || new Date().toISOString() });
+      renderTab();
       setStatus("已儲存到 Google 試算表！其他裝置重整即可同步。");
     } catch (err) {
       setStatus(err.message || "儲存失敗，請檢查網路與雲端設定。", true);
@@ -398,23 +446,115 @@
     }, "ce-btn ce-btn-full"));
   }
 
+  function renderGoals12wTab() {
+    bodyEl.append(el("h3", "ce-section-title", "12 週一年目標"));
+    bodyEl.append(el("p", "ce-hint", "每個目標都有各自獨立的 12 週起始日與執行率。詳細的關鍵行動、W1–W12 拆解與週回顧，可在首頁點卡片或點下方按鈕開啟專屬視窗編輯。"));
+    draft.goals12w ||= [];
+    draft.goals12w.forEach((row, index) => {
+      const { details, summary } = makeGroup(draft.goals12w, row, index, row.title || "未命名 12 週目標");
+      addField(details, "目標名稱", row, "title", { max: 100, onEdit: v => { summary.textContent = v || "未命名 12 週目標"; } });
+      addField(details, "12 週起始日（此目標獨立計算）", row, "startDate", { type: "date" });
+      addField(details, "12 週量化目標", row, "goal", { max: 200, placeholder: "12 週後要達成的具體成果" });
+      addField(details, "願景", row, "vision", { max: 200 });
+      addField(details, "相關網址", row, "url", { type: "url", placeholder: "https://" });
+
+      const keysCount = Array.isArray(row.keyActions) ? row.keyActions.filter(k => (k?.text || "").trim()).length : 0;
+      const actsCount = Array.isArray(row.actions) ? row.actions.filter(a => (a?.text || "").trim()).length : 0;
+      details.append(el("p", "ce-hint", `目前拆解：關鍵行動 ${keysCount} 項 · 所有行動 ${actsCount} 項`));
+      details.append(btn("開啟完整 12 週拆解視窗 →", () => {
+        if (dirty) {
+          if (!confirm("目前抽屜有尚未同步的變更，要先套用並切換到 12 週拆解視窗嗎？（稍後在視窗按儲存會一併同步）")) return;
+          app.setContent(draft, { cache: true });
+          snapshot = clone(draft);
+          dirty = false;
+        }
+        closeDrawer();
+        window.dispatchEvent(new CustomEvent("spark-open-goal12w", { detail: { index } }));
+      }, "ce-btn ce-btn-sm ce-btn-accent"));
+    });
+
+    const addBtn = btn("+ 新增 12 週目標", () => {
+      const today = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Taipei" }).format();
+      const row = { title: "", vision: "", goal: "", startDate: today, url: "", keyActions: [], actions: [], review: "" };
+      draft.goals12w.push(row);
+      openItems.add(row);
+      markDirty();
+      renderTab();
+    }, "ce-btn ce-btn-full");
+    addBtn.disabled = draft.goals12w.length >= 20;
+    bodyEl.append(addBtn);
+  }
+
   function renderPlansTab() {
     bodyEl.append(el("h3", "ce-section-title", "想做的事"));
-    bodyEl.append(el("p", "ce-hint", "首頁會顯示全部事項（桌面每列 3 項自動換行、手機垂直堆疊），點項目可展開 12 週拆解。"));
+    bodyEl.append(el("p", "ce-hint", "每件事可填預計執行時間與多個關鍵行動；勾選可在首頁直接打勾並同步。"));
     draft.plans ||= [];
     draft.plans.forEach((row, index) => {
+      row.keyActions ||= [];
       const { details, summary } = makeGroup(draft.plans, row, index, row.title || "未命名事項");
       addField(details, "想做的事", row, "title", { max: 100, onEdit: v => { summary.textContent = v || "未命名事項"; } });
-      addField(details, "下一步", row, "next", { max: 250 });
-      addField(details, "相關網址", row, "url", { type: "url", placeholder: "https://" });
+      addField(details, "預計執行時間", row, "timeframe", { max: 40, placeholder: "例如：本週末、2027 Q1、3月底前" });
+      addField(details, "狀態", row, "status", { type: "select", items: PLAN_STATUSES, fallback: "" });
+      addField(details, "簡短備註（選填）", row, "note", { max: 250 });
+      addField(details, "相關網址（選填）", row, "url", { type: "url", placeholder: "https://" });
+
+      details.append(el("div", "ce-field", ""));
+      const kaHeading = el("span", "", "關鍵行動（可多項）");
+      kaHeading.style.fontWeight = "700";
+      kaHeading.style.fontSize = ".82rem";
+      kaHeading.style.display = "block";
+      kaHeading.style.marginBottom = "4px";
+      details.append(kaHeading);
+
+      const kaList = el("div", "ce-action-list");
+      row.keyActions.forEach((action, aIdx) => {
+        const aRow = el("div", "ce-action-row");
+        const cb = el("input");
+        cb.type = "checkbox";
+        cb.checked = Boolean(action.done);
+        cb.setAttribute("aria-label", "已完成");
+        cb.addEventListener("change", () => {
+          action.done = cb.checked;
+          markDirty();
+        });
+        const input = el("input");
+        input.type = "text";
+        input.maxLength = 120;
+        input.placeholder = "輸入關鍵行動…";
+        input.value = action.text || "";
+        input.addEventListener("input", () => {
+          action.text = input.value;
+          markDirty();
+        });
+        const delBtn = btn("✕", () => {
+          row.keyActions.splice(aIdx, 1);
+          markDirty();
+          renderTab();
+        }, "ce-btn ce-btn-sm ce-btn-danger");
+        delBtn.style.marginLeft = "0";
+        aRow.append(cb, input, delBtn);
+        kaList.append(aRow);
+      });
+      details.append(kaList);
+
+      const addKaBtn = btn("+ 新增關鍵行動", () => {
+        row.keyActions.push({ text: "", done: false });
+        markDirty();
+        renderTab();
+      }, "ce-btn ce-btn-sm");
+      addKaBtn.disabled = row.keyActions.length >= 20;
+      details.append(addKaBtn);
     });
-    bodyEl.append(btn("+ 新增一件事", () => {
-      const row = { title: "", next: "", url: "" };
+
+    const addBtn = btn("+ 新增一件事", () => {
+      const row = { title: "", timeframe: "", status: "", note: "", url: "", keyActions: [{ text: "", done: false }] };
       draft.plans.push(row);
       openItems.add(row);
       markDirty();
       renderTab();
-    }, "ce-btn ce-btn-full"));
+    }, "ce-btn ce-btn-full");
+    addBtn.disabled = draft.plans.length >= 30;
+    bodyEl.append(addBtn);
   }
 
   function renderAppsTab() {
@@ -531,6 +671,7 @@
     if (activeTab !== "banner") app.setSeasonPreview("");
     if (activeTab === "cloud") renderCloudTab();
     else if (activeTab === "notes") renderNotesTab();
+    else if (activeTab === "goals12w") renderGoals12wTab();
     else if (activeTab === "plans") renderPlansTab();
     else if (activeTab === "apps") renderAppsTab();
     else if (activeTab === "shortcuts") renderShortcutsTab();
@@ -583,21 +724,22 @@
     drawer.style.top = Math.round(window.visualViewport.offsetTop) + "px";
   }
 
-  function openDrawer() {
+  function openDrawer(preferredTab = "") {
     if (!drawer) {
       buildDrawer();
       window.visualViewport?.addEventListener("resize", syncViewportHeight);
       window.visualViewport?.addEventListener("scroll", syncViewportHeight);
     }
-    snapshot = clone(app.getContent());
+    snapshot = app.ensureSchema(clone(app.getContent()));
     draft = clone(snapshot);
     dirty = false;
-    activeTab = app.getApiUrl() && getPassword() ? "notes" : "cloud";
+    const validTab = TABS.some(([id]) => id === preferredTab);
+    activeTab = validTab ? preferredTab : (app.getApiUrl() && getPassword() ? "notes" : "cloud");
     backdrop.hidden = false;
     drawer.hidden = false;
     document.body.classList.add("modal-open");
     syncViewportHeight();
-    setStatus(app.getApiUrl() ? "修改會即時預覽，確認後按下方按鈕儲存到 Google 試算表。" : "請先貼上 Google Apps Script 部署網址與編輯密碼。");
+    setStatus(app.getApiUrl() ? "修改會即時預覽，確認後按下方按鈕儲存到 Google 試算表。" : "請先貼上 Google Apps Script 部署網址與編輯密碼（未設定前修改仍可預覽）。");
     refreshButtons();
     renderTab();
   }
@@ -620,6 +762,9 @@
     }
   }
 
-  document.getElementById("open-cloud-editor")?.addEventListener("click", openDrawer);
-  document.getElementById("foot-cloud-editor")?.addEventListener("click", openDrawer);
+  document.getElementById("open-cloud-editor")?.addEventListener("click", () => openDrawer());
+  document.getElementById("foot-cloud-editor")?.addEventListener("click", () => openDrawer());
+  window.addEventListener("spark-open-cloud-editor", event => {
+    openDrawer(event.detail?.tab || "");
+  });
 })();

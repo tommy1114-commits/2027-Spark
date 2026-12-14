@@ -4,7 +4,6 @@
   const app = window.SPARK_APP;
   if (!app || app.isPreview) return;
 
-  const PASS_KEY = "spark-cloud-password";
   const WEEKS = ["", "W1", "W2", "W3", "W4", "W5", "W6", "W7", "W8", "W9", "W10", "W11", "W12"];
 
   let overlay;
@@ -15,7 +14,9 @@
   let progressFillEl;
   let bodyEl;
   let statusEl;
+  let deleteBtn;
   let saveBtn;
+  let titleInputRef;
 
   let activeIndex = -1;
   let draft12w = null;
@@ -29,12 +30,40 @@
     return node;
   }
 
-  function normalize12w(raw) {
+  function normalizeGoal(raw) {
     const src = raw && typeof raw === "object" ? raw : {};
     return {
+      title: typeof src.title === "string" ? src.title.trim() : "",
+      vision: typeof src.vision === "string" ? src.vision.trim() : "",
+      goal: typeof src.goal === "string" ? src.goal.trim() : "",
+      startDate: typeof src.startDate === "string" ? src.startDate.trim() : "",
+      url: typeof src.url === "string" ? src.url.trim() : "",
+      keyActions: Array.isArray(src.keyActions)
+        ? src.keyActions.map(k => ({
+            text: typeof k?.text === "string" ? k.text.trim() : "",
+            cadence: typeof k?.cadence === "string" ? k.cadence.trim() : "",
+            done: Boolean(k?.done)
+          })).filter(k => k.text)
+        : [],
+      actions: Array.isArray(src.actions)
+        ? src.actions.map(a => ({
+            text: typeof a?.text === "string" ? a.text.trim() : "",
+            week: typeof a?.week === "string" ? a.week.trim() : "",
+            done: Boolean(a?.done)
+          })).filter(a => a.text)
+        : [],
+      review: typeof src.review === "string" ? src.review.trim() : ""
+    };
+  }
+
+  function cloneGoalForEdit(raw) {
+    const src = raw && typeof raw === "object" ? raw : {};
+    return {
+      title: typeof src.title === "string" ? src.title : "",
       vision: typeof src.vision === "string" ? src.vision : "",
       goal: typeof src.goal === "string" ? src.goal : "",
       startDate: typeof src.startDate === "string" ? src.startDate : "",
+      url: typeof src.url === "string" ? src.url : "",
       keyActions: Array.isArray(src.keyActions)
         ? src.keyActions.map(k => ({
             text: typeof k?.text === "string" ? k.text : "",
@@ -53,17 +82,6 @@
     };
   }
 
-  function computeWeekBadge(startDate) {
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(startDate || "")) return "12 週一年計畫";
-    const start = new Date(startDate + "T00:00:00+08:00");
-    if (isNaN(start)) return "12 週一年計畫";
-    const diffDays = Math.floor((Date.now() - start.getTime()) / 86400000);
-    if (diffDays < 0) return `距離開始還有 ${Math.abs(diffDays)} 天`;
-    const weekNum = Math.floor(diffDays / 7) + 1;
-    if (weekNum > 12) return "12 週已完成 · 可回顧結案";
-    return `第 ${weekNum} / 12 週`;
-  }
-
   function setStatus(msg, isError = false) {
     if (!statusEl) return;
     statusEl.textContent = msg;
@@ -72,13 +90,18 @@
 
   function updateSummaryBar() {
     if (!draft12w) return;
-    weekBadgeEl.textContent = computeWeekBadge(draft12w.startDate);
+    const week = app.computeWeekStatus(draft12w.startDate);
+    weekBadgeEl.textContent = week.label;
+    titleEl.textContent = draft12w.title.trim() || (activeIndex === -1 ? "新增 12 週目標" : "未命名 12 週目標");
     const total = draft12w.keyActions.length + draft12w.actions.length;
     const done = draft12w.keyActions.filter(i => i.done).length + draft12w.actions.filter(i => i.done).length;
     const pct = total ? Math.round((done / total) * 100) : 0;
     progressLabelEl.textContent = total ? `執行率 ${pct}%（已完成 ${done} / ${total} 項）` : "尚未新增行動，從下方開始拆解";
     progressFillEl.style.width = pct + "%";
-    saveBtn.disabled = saving || !dirty;
+    deleteBtn.hidden = activeIndex < 0;
+    deleteBtn.disabled = saving;
+    saveBtn.textContent = activeIndex === -1 ? "建立 12 週目標" : "儲存 12 週目標";
+    saveBtn.disabled = saving || (activeIndex >= 0 && !dirty);
   }
 
   function markDirty() {
@@ -87,56 +110,81 @@
     if (!saving) setStatus("有尚未儲存的變更");
   }
 
-  function getPassword() {
-    try { return localStorage.getItem(PASS_KEY) || ""; } catch { return ""; }
-  }
-
-  async function savePlan() {
-    if (activeIndex < 0 || !draft12w) return;
-    const content = app.getContent();
-    if (!content?.plans?.[activeIndex]) return;
-
-    saving = true;
-    saveBtn.disabled = true;
-    content.plans[activeIndex].plan12w = normalize12w(draft12w);
-
-    const apiUrl = app.getApiUrl();
-    const password = getPassword();
-
-    if (apiUrl && password) {
-      setStatus("正在同步到 Google 試算表…");
-      try {
-        const res = await fetch(apiUrl, {
-          method: "POST",
-          headers: { "Content-Type": "text/plain;charset=utf-8" },
-          body: JSON.stringify({ action: "save", password, content })
-        });
-        const data = await res.json();
-        if (!data.ok) throw new Error(data.error || "雲端寫入失敗");
-        app.setContent(content, { cache: true, updatedAt: data.updatedAt || new Date().toISOString() });
-        dirty = false;
-        setStatus("已儲存並同步到 Google 試算表！");
-      } catch (err) {
-        app.setContent(content, { cache: true });
-        setStatus("本機已更新，但雲端同步失敗：" + (err.message || "請檢查設定"), true);
-      }
-    } else {
-      app.setContent(content, { cache: true });
-      dirty = false;
-      setStatus("已儲存於本機瀏覽器（設定右上角「雲端編輯」即可同步 Google 試算表）");
+  async function saveGoal() {
+    if (!draft12w) return;
+    const normalized = normalizeGoal(draft12w);
+    if (!normalized.title) {
+      setStatus("請先填寫「目標名稱」再儲存。", true);
+      titleInputRef?.focus();
+      return;
     }
 
+    const content = app.ensureSchema(app.getContent());
+    if (activeIndex === -1 && content.goals12w.length >= 20) {
+      setStatus("最多可建立 20 個 12 週目標。", true);
+      return;
+    }
+
+    saving = true;
+    updateSummaryBar();
+    setStatus("正在儲存 12 週目標…");
+
+    if (activeIndex === -1) {
+      content.goals12w.push(normalized);
+      activeIndex = content.goals12w.length - 1;
+    } else {
+      content.goals12w[activeIndex] = normalized;
+    }
+
+    const result = await app.saveContentAuto(content);
+    draft12w = cloneGoalForEdit(normalized);
+    dirty = !result.ok && result.syncedCloud === false ? false : false;
+    setStatus(result.message, !result.ok);
     saving = false;
     updateSummaryBar();
+  }
+
+  async function deleteGoal() {
+    if (activeIndex < 0) return;
+    const content = app.ensureSchema(app.getContent());
+    const target = content.goals12w[activeIndex];
+    if (!target) return;
+    if (!confirm(`確定要刪除「${target.title || "這個 12 週目標"}」嗎？`)) return;
+
+    saving = true;
+    updateSummaryBar();
+    setStatus("正在刪除目標…");
+    content.goals12w.splice(activeIndex, 1);
+    const result = await app.saveContentAuto(content);
+    saving = false;
+    if (!result.ok) {
+      dirty = false;
+      activeIndex = -1;
+      closeModal(true);
+      return;
+    }
+    dirty = false;
+    closeModal(true);
   }
 
   function renderBody() {
     bodyEl.replaceChildren();
     if (!draft12w) return;
 
-    // 1. 目標與願景
+    // 1. 目標與願景（獨立週期）
     const goalSec = el("section", "p12-card");
     goalSec.append(el("h3", "p12-card-title", "01 / 12 週目標與願景"));
+
+    const nameField = el("label", "p12-field");
+    const nameInput = el("input");
+    nameInput.type = "text";
+    nameInput.placeholder = "幫這個 12 週目標取個簡短名稱（例如：台北街拍作品集、規律重訓）";
+    nameInput.value = draft12w.title;
+    nameInput.maxLength = 100;
+    nameInput.required = true;
+    nameInput.addEventListener("input", () => { draft12w.title = nameInput.value; markDirty(); });
+    titleInputRef = nameInput;
+    nameField.append(el("span", "", "目標名稱（必填）"), nameInput);
 
     const goalField = el("label", "p12-field");
     const goalInput = el("input");
@@ -145,7 +193,7 @@
     goalInput.value = draft12w.goal;
     goalInput.maxLength = 200;
     goalInput.addEventListener("input", () => { draft12w.goal = goalInput.value; markDirty(); });
-    goalField.append(el("span", "", "12 週目標（Goal）"), goalInput);
+    goalField.append(el("span", "", "12 週量化目標（Goal）"), goalInput);
 
     const metaRow = el("div", "p12-two-col");
     const visionField = el("label", "p12-field");
@@ -162,17 +210,26 @@
     startInput.type = "date";
     startInput.value = draft12w.startDate;
     startInput.addEventListener("change", () => { draft12w.startDate = startInput.value; markDirty(); });
-    startField.append(el("span", "", "12 週起始日"), startInput);
+    startField.append(el("span", "", "12 週起始日（此目標獨立計算）"), startInput);
+
+    const urlField = el("label", "p12-field");
+    const urlInput = el("input");
+    urlInput.type = "url";
+    urlInput.placeholder = "https://（選填，例如 Notion 專案頁或追蹤表）";
+    urlInput.value = draft12w.url;
+    urlInput.maxLength = 2500;
+    urlInput.addEventListener("input", () => { draft12w.url = urlInput.value; markDirty(); });
+    urlField.append(el("span", "", "相關網址（選填）"), urlInput);
 
     metaRow.append(visionField, startField);
-    goalSec.append(goalField, metaRow);
+    goalSec.append(nameField, goalField, metaRow, urlField);
     bodyEl.append(goalSec);
 
     // 2. 關鍵行動 (Key Actions / Lead Indicators)
     const keySec = el("section", "p12-card p12-card-key");
     keySec.append(
       el("h3", "p12-card-title", "02 / 關鍵行動（Key Actions · 每週領先指標）"),
-      el("p", "p12-subhint", "只挑 1–3 個每週一定要做到、最能推動目標的核心習慣或高槓桿行動。")
+      el("p", "p12-subhint", "挑 1–3 個每週一定要做到、最能推動目標的核心習慣或高槓桿行動。")
     );
 
     const keyList = el("ul", "p12-list");
@@ -221,6 +278,10 @@
       e.preventDefault();
       const val = keyInput.value.trim();
       if (!val) return;
+      if (draft12w.keyActions.length >= 20) {
+        setStatus("單一目標最多 20 項關鍵行動。", true);
+        return;
+      }
       draft12w.keyActions.push({ text: val, cadence: cadenceInput.value.trim(), done: false });
       markDirty();
       renderBody();
@@ -284,6 +345,10 @@
       e.preventDefault();
       const val = actInput.value.trim();
       if (!val) return;
+      if (draft12w.actions.length >= 60) {
+        setStatus("單一目標最多 60 項行動步驟。", true);
+        return;
+      }
       draft12w.actions.push({ text: val, week: weekSel.value, done: false });
       markDirty();
       renderBody();
@@ -325,7 +390,7 @@
 
     const closeBtn = el("button", "p12-close", "關閉 ✕");
     closeBtn.type = "button";
-    closeBtn.addEventListener("click", closeModal);
+    closeBtn.addEventListener("click", () => closeModal());
     head.append(headLeft, closeBtn);
 
     const progressBarWrap = el("div", "p12-progress-wrap");
@@ -341,11 +406,20 @@
     statusEl = el("p", "p12-status", "");
     statusEl.setAttribute("role", "status");
     statusEl.setAttribute("aria-live", "polite");
-    saveBtn = el("button", "p12-save-btn", "儲存 12 週計畫");
+
+    const footActions = el("div", "p12-foot-actions");
+    deleteBtn = el("button", "p12-del-goal-btn", "刪除此目標");
+    deleteBtn.type = "button";
+    deleteBtn.hidden = true;
+    deleteBtn.addEventListener("click", deleteGoal);
+
+    saveBtn = el("button", "p12-save-btn", "儲存 12 週目標");
     saveBtn.type = "button";
     saveBtn.disabled = true;
-    saveBtn.addEventListener("click", savePlan);
-    foot.append(statusEl, saveBtn);
+    saveBtn.addEventListener("click", saveGoal);
+
+    footActions.append(deleteBtn, saveBtn);
+    foot.append(statusEl, footActions);
 
     modal.append(head, progressBarWrap, bodyEl, foot);
     overlay.append(modal);
@@ -370,28 +444,39 @@
   }
 
   function openModal(index) {
-    const content = app.getContent();
-    const plan = content?.plans?.[index];
-    if (!plan) return;
+    const content = app.ensureSchema(app.getContent());
+    const isNew = index < 0 || index >= content.goals12w.length;
+    const existing = isNew ? null : content.goals12w[index];
     if (!overlay) {
       buildModal();
       window.visualViewport?.addEventListener("resize", syncViewportHeight);
       window.visualViewport?.addEventListener("scroll", syncViewportHeight);
     }
-    activeIndex = index;
-    draft12w = normalize12w(plan.plan12w);
+    activeIndex = isNew ? -1 : index;
+    draft12w = isNew
+      ? {
+          title: "",
+          vision: "",
+          goal: "",
+          startDate: new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Taipei" }).format(),
+          url: "",
+          keyActions: [],
+          actions: [],
+          review: ""
+        }
+      : cloneGoalForEdit(existing);
     dirty = false;
-    titleEl.textContent = plan.title;
-    setStatus("可直接勾選或新增行動，完成後按右側按鈕儲存。");
+    setStatus(isNew ? "填寫目標名稱與獨立起始日，完成後按右下角建立。" : "可直接勾選或調整行動，完成後按右下角儲存。");
     renderBody();
     updateSummaryBar();
     overlay.hidden = false;
     document.body.classList.add("modal-open");
     syncViewportHeight();
+    if (isNew) titleInputRef?.focus();
   }
 
-  function closeModal() {
-    if (dirty && !confirm("這份 12 週計畫有尚未儲存的變更，確定要放棄並關閉嗎？")) return;
+  function closeModal(force = false) {
+    if (!force && dirty && !confirm("這份 12 週目標有尚未儲存的變更，確定要放棄並關閉嗎？")) return;
     dirty = false;
     activeIndex = -1;
     if (overlay) {
@@ -405,8 +490,8 @@
     }
   }
 
-  window.addEventListener("spark-open-plan", event => {
-    const idx = event.detail?.index;
-    if (typeof idx === "number") openModal(idx);
+  window.addEventListener("spark-open-goal12w", event => {
+    const idx = typeof event.detail?.index === "number" ? event.detail.index : -1;
+    openModal(idx);
   });
 })();

@@ -29,6 +29,13 @@ window.SPARK_CONTENT = {
       "width": "auto"
     },
     {
+      "id": "goals12w",
+      "title": "12 週一年目標",
+      "visible": true,
+      "tone": "paper",
+      "width": "full"
+    },
+    {
       "id": "plans",
       "title": "想做的事",
       "visible": true,
@@ -401,6 +408,7 @@ window.SPARK_CONTENT = {
       "url": "https://sugary-sing-2c0.notion.site/3dae70d2864b8077b28acec6b3183871"
     }
   ],
+  "goals12w": [],
   "plans": [],
   "autoplay": false
 };
