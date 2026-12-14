@@ -24,6 +24,7 @@ const enWeekday = new Intl.DateTimeFormat("en-US", { timeZone: taipei, weekday: 
 const enMonth = new Intl.DateTimeFormat("en-US", { timeZone: taipei, month: "short" });
 const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
 const $ = id => document.getElementById(id);
+const activityData = window.SPARK_ACTIVITY_DATA;
 const isPreview = window.parent !== window && location.origin !== "null" &&
   new URLSearchParams(location.search).has("preview");
 function deepClone(value) {
@@ -418,7 +419,8 @@ function normalizePlanItem(raw) {
     status: validStatuses.has(src.status) ? src.status : "",
     note: typeof src.note === "string" ? src.note : "",
     url: typeof src.url === "string" ? src.url : "",
-    keyActions
+    keyActions,
+    ...(activityData.id(src.sourceActivityId) ? { sourceActivityId: activityData.id(src.sourceActivityId) } : {})
   };
 }
 
@@ -465,7 +467,7 @@ function ensureContentSchema(raw) {
     if (plansIdx >= 0) raw.sections.splice(plansIdx, 0, entry);
     else raw.sections.push(entry);
   }
-  return raw;
+  return activityData.upgrade(raw);
 }
 
 function countGoal12w(goal) {
@@ -659,6 +661,13 @@ function renderPlans(section, top) {
     if ((plan.note || "").trim()) {
       row.append(element("p", "plan-note", plan.note));
     }
+    const source = current.activityMatrix.activities.find(activity => activity.id === plan.sourceActivityId);
+    if (source && !isPreview) {
+      const sourceLink = element("button", "text-button am-plan-source", "來源活動 · " + source.name);
+      sourceLink.type = "button";
+      sourceLink.addEventListener("click", () => window.SPARK_ACTIVITY_UI.open(source.id));
+      row.append(sourceLink);
+    }
 
     if (actions.length) {
       const actionList = element("ul", "plan-actions-list");
@@ -708,7 +717,11 @@ function render() {
   container.dataset.layout = current.layout || "columns";
   container.replaceChildren();
 
-  const renderers = { apps: renderApps, shortcuts: renderShortcuts, notes: renderNotes, goals12w: renderGoals12w, plans: renderPlans };
+  const renderers = {
+    apps: renderApps, shortcuts: renderShortcuts, notes: renderNotes, goals12w: renderGoals12w,
+    plans: renderPlans,
+    activityMatrix: panel => window.SPARK_ACTIVITY_UI.renderSummary(panel, current.activityMatrix, isPreview)
+  };
   for (const section of current.sections) {
     if (!section.visible) continue;
     if (section.kind !== "links" && !renderers[section.id]) continue;
@@ -839,34 +852,53 @@ function getCloudPassword() {
   try { return localStorage.getItem(CLOUD_PASS_KEY) || ""; } catch { return ""; }
 }
 
-function saveCloudCache(apiUrl, data, updatedAt) {
+function saveCloudCache(apiUrl, data, updatedAt, pending = false) {
   try {
     localStorage.setItem(CLOUD_CACHE_KEY, JSON.stringify({
       apiUrl: apiUrl || "",
       staticFp: STATIC_FINGERPRINT,
-      content: data
+      content: data,
+      pending
     }));
     if (updatedAt) localStorage.setItem(CLOUD_UPDATED_KEY, updatedAt);
-  } catch {}
+    return true;
+  } catch {
+    return false;
+  }
 }
 
-function loadCloudCache(apiUrl) {
+function readCloudCache(apiUrl) {
   try {
     const parsed = JSON.parse(localStorage.getItem(CLOUD_CACHE_KEY) || "null");
     if (!parsed || !parsed.content || !Array.isArray(parsed.content.sections)) return null;
     if (apiUrl) {
-      return parsed.apiUrl === apiUrl ? parsed.content : null;
+      return parsed.apiUrl === apiUrl ? parsed : null;
     }
     if (!parsed.apiUrl && parsed.staticFp === STATIC_FINGERPRINT) {
-      return parsed.content;
+      return parsed;
     }
   } catch {}
   return null;
 }
 
-async function saveContentAuto(nextContent, { rerender = true } = {}) {
-  const source = nextContent === current ? current : deepClone(nextContent);
-  current = ensureContentSchema(source);
+let contentWrite = Promise.resolve();
+let contentSaveVersion = 0;
+
+function saveContentAuto(nextContent, options) {
+  const source = deepClone(nextContent);
+  contentSaveVersion++;
+  const job = contentWrite.then(() => writeContentAuto(source, options));
+  contentWrite = job.catch(() => {});
+  return job;
+}
+
+async function writeContentAuto(source, { rerender = true } = {}) {
+  const content = ensureContentSchema(source);
+  function updateView() {
+    if (!rerender) return;
+    current = content;
+    render();
+  }
   const apiUrl = getCloudApiUrl();
   const password = getCloudPassword();
 
@@ -875,32 +907,39 @@ async function saveContentAuto(nextContent, { rerender = true } = {}) {
       const res = await fetch(apiUrl, {
         method: "POST",
         headers: { "Content-Type": "text/plain;charset=utf-8" },
-        body: JSON.stringify({ action: "save", password, content: current })
+        body: JSON.stringify({ action: "save", password, content })
       });
       const data = await res.json();
       if (!data.ok) throw new Error(data.error || "雲端寫入失敗");
-      saveCloudCache(apiUrl, current, data.updatedAt || new Date().toISOString());
-      if (rerender) render();
+      saveCloudCache(apiUrl, content, data.updatedAt || new Date().toISOString());
+      updateView();
       return { ok: true, syncedCloud: true, message: "已儲存並同步到 Google 試算表！" };
     } catch (err) {
-      saveCloudCache(apiUrl, current);
-      if (rerender) render();
-      return { ok: false, syncedCloud: false, message: "本機已更新，但雲端同步失敗：" + (err.message || "請檢查設定") };
+      const cached = saveCloudCache(apiUrl, content, "", true);
+      if (cached) updateView();
+      return { ok: false, cached, syncedCloud: false, message: (cached ? "已保存在此裝置，雲端同步失敗。" : "雲端與瀏覽器皆未儲存。") + (err.message || "請檢查設定") };
     }
   }
 
-  saveCloudCache(apiUrl, current);
-  if (rerender) render();
-  return { ok: true, syncedCloud: false, message: "已儲存於本機瀏覽器（設定右上角「雲端編輯」即可同步 Google 試算表）" };
+  const cached = saveCloudCache(apiUrl, content, "", Boolean(apiUrl));
+  if (!cached) return { ok: false, cached, syncedCloud: false, message: "無法寫入瀏覽器。請確認瀏覽器允許儲存資料且有足夠空間。" };
+  updateView();
+  if (apiUrl) return { ok: true, cached, pending: true, syncedCloud: false, message: "已儲存於此裝置。請在「雲端編輯」設定密碼後重試同步。" };
+  return { ok: true, cached, syncedCloud: false, message: "已儲存於此裝置。" };
 }
 
 async function syncFromCloud() {
   const apiUrl = getCloudApiUrl();
   if (!apiUrl) return { ok: false, unconfigured: true };
+  if (readCloudCache(apiUrl)?.pending) return { ok: false, pending: true };
+  const saveVersion = contentSaveVersion;
   const sep = apiUrl.includes("?") ? "&" : "?";
   const response = await fetch(apiUrl + sep + "action=get&t=" + Date.now(), { cache: "no-store" });
   const data = await response.json();
   if (!data.ok) throw new Error(data.error || "無法讀取雲端資料");
+  if (saveVersion !== contentSaveVersion || apiUrl !== getCloudApiUrl() || readCloudCache(apiUrl)?.pending) {
+    return { ok: false, pending: true };
+  }
   if (data.hasData && data.content && Array.isArray(data.content.sections)) {
     current = ensureContentSchema(data.content);
     saveCloudCache(apiUrl, current, data.updatedAt || "");
@@ -919,8 +958,8 @@ if (!isPreview) {
     try { history.replaceState(null, "", nextUrl); } catch {}
   }
   const activeApi = getCloudApiUrl();
-  const cached = loadCloudCache(activeApi);
-  if (cached) current = cached;
+  const cached = readCloudCache(activeApi);
+  if (cached) current = cached.content;
 }
 
 current = ensureContentSchema(current);
@@ -930,10 +969,14 @@ window.SPARK_APP = {
   ensureSchema: ensureContentSchema,
   computeWeekStatus,
   saveContentAuto,
+  hasPendingSync: () => Boolean(readCloudCache(getCloudApiUrl())?.pending),
   getContent: () => current,
   setContent: (next, { cache = false, updatedAt = "" } = {}) => {
     current = ensureContentSchema(deepClone(next));
-    if (cache) saveCloudCache(getCloudApiUrl(), current, updatedAt);
+    if (cache) {
+      contentSaveVersion++;
+      saveCloudCache(getCloudApiUrl(), current, updatedAt);
+    }
     render();
   },
   setSeasonPreview: season => {

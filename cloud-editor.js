@@ -247,14 +247,19 @@
     refreshButtons();
     const cleaned = cleanDraftForSave(draft);
     if (!app.getApiUrl()) {
-      replaceDraftKeepingOpen(cleaned);
-      dirty = false;
-      snapshot = clone(draft);
-      app.setContent(draft, { cache: true });
-      renderTab();
-      setStatus("已暫存於本機瀏覽器！若要跨裝置同步，請至「雲端」分頁設定 Google 試算表。");
-      busy = false;
-      refreshButtons();
+      try {
+        const result = await app.saveContentAuto(cleaned);
+        if (result.ok) {
+          replaceDraftKeepingOpen(cleaned);
+          dirty = false;
+          snapshot = clone(draft);
+          renderTab();
+        }
+        setStatus(result.message, !result.ok);
+      } finally {
+        busy = false;
+        refreshButtons();
+      }
       return;
     }
     setStatus("正在儲存到 Google 試算表…");
@@ -318,6 +323,8 @@
         const res = await app.syncFromCloud();
         if (res.unconfigured) {
           setStatus("請先貼上 Apps Script /exec 網址。", true);
+        } else if (res.pending) {
+          setStatus("此裝置有尚待同步的內容。請先用「儲存到 Google 試算表」送出目前版本。", true);
         } else if (!res.hasData) {
           setStatus("連線成功！試算表目前是空的，按下方「儲存到 Google 試算表」即可寫入目前內容。");
           dirty = true;
