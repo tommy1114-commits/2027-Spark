@@ -336,16 +336,38 @@
   }
   $('sync').onclick=async()=>{
     const url=window.SPARK_APP.getApiUrl(),password=$('pass').value;
-    if(!/^https:\/\/script\.google\.com\/macros\/s\/[\w-]+\/exec$/.test(url)||password.length<16){
-      $('result').textContent='請先設定雲端編輯密碼、Apps Script 網址及至少 16 字元的專用密碼。';return;
+    const editorPassword=getCloudPassword();
+    if(!/^https:\/\/script\.google\.com\/macros\/s\/[\w-]+\/exec$/.test(url)||!editorPassword){
+      $('result').textContent='請先到「雲端編輯」設定 Apps Script 的 /exec 網址與編輯密碼。';return;
+    }
+    if(password.length<16){
+      $('result').textContent='請輸入至少 16 字元的心情同步密碼。';return;
     }
     $('sync').disabled=true;$('result').textContent='同步中…';
     try{
-      const response=await fetch(url,{method:'POST',body:JSON.stringify({action:'syncMoodV2',password:getCloudPassword(),moodPassword:password,rows:read()}),signal:AbortSignal.timeout(30000)});
+      const response=await fetch(url,{method:'POST',body:JSON.stringify({action:'syncMoodV2',password:editorPassword,moodPassword:password,rows:read()}),signal:AbortSignal.timeout(30000)});
       const data=await response.json();
+      if(data?.ok===false){
+        const messages=new Map([
+          ['編輯密碼錯誤，請檢查雲端設定。','雲端編輯密碼錯誤，請到「雲端編輯」更新設定。'],
+          ['心情同步未設定或驗證失敗','請確認心情同步密碼與 Apps Script 的 MOOD_PASSWORD 相同。'],
+          ['請先更換預設的雲端編輯密碼，再到 Spark 更新設定。'],
+          ['請設定至少 16 字元且與雲端編輯密碼不同的 MOOD_PASSWORD。'],
+          ['心情同步密碼錯誤，請核對 MOOD_PASSWORD。'],
+          ['請在 Apps Script 的指令碼屬性設定 SPREADSHEET_ID。'],
+          ['無法開啟同步試算表，請確認 SPREADSHEET_ID 及部署帳號的試算表權限。'],
+          ['不支援的操作：syncMoodV2','目前的 /exec 網址指向舊版後端，請確認 Apps Script 的部署版本。'],
+          ['紀錄格式錯誤','後端發現格式不符的心情紀錄。'],
+          ['心情標籤格式錯誤','後端發現格式不符的心情標籤。']
+        ]);
+        $('result').textContent=messages.has(data.error)
+          ? messages.get(data.error) || data.error
+          : '後端無法完成同步，請查看 Apps Script 的執行記錄。';
+        return;
+      }
       if(!data.ok||!Array.isArray(data.rows))throw Error();
       merge(data.rows);$('result').textContent='已合併紀錄。';if(box.open)render();
-    }catch{$('result').textContent='同步未完成，請確認網路、專用密碼與後端版本。'}
+    }catch{$('result').textContent='同步未完成，請確認網路及 Apps Script 的 /exec 部署網址。'}
     finally{$('pass').value='';$('sync').disabled=false}
   };
   addEventListener('storage',e=>{if(e.key===key&&box.open)render()});
