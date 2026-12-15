@@ -1,0 +1,91 @@
+.mood-launch,#mood {color:var(--ink);font-family:var(--font-sans);background:var(--paper);border:1px solid var(--line-strong);border-radius:20px}
+.mood-launch {display:flex;align-items:center;gap:16px;width:100%;padding:14px 22px;margin-top:18px;font-size:15px;cursor:pointer;background:linear-gradient(105deg,#fff1bc,var(--paper) 65%)}
+.mood-launch strong {font-size:19px}
+.mood-launch span:first-child {display:flex;padding-left:7px}
+.mood-launch svg {width:40px;margin-left:-7px;transform:rotate(-10deg)}
+.mood-launch svg:nth-child(even){transform:translateY(-4px) rotate(9deg)}
+.mood-launch b {margin-left:auto;background:var(--cobalt);color:white;padding:10px 16px;border-radius:24px}
+.mood-launch:hover b {background:var(--cobalt-deep)}
+#mood {width:min(500px,96vw);max-width:96vw;max-height:92dvh;padding:0;overscroll-behavior:contain;scroll-padding-top:70px}
+#mood::backdrop {background:#171e386b}
+#mood header,.m-line,.m-row {display:flex;align-items:center;gap:6px}
+#mood header {background:var(--yellow);position:sticky;top:0;z-index:5;padding:8px 18px;justify-content:space-between}
+#mood h2,#mood h3 {margin:0;font-size:19px;letter-spacing:.02em}
+#mood h3 {font-size:16px;margin-right:auto}
+.m-body {padding:16px}
+#mood button,#mood input {font:inherit;color:inherit;border:1px solid var(--line-strong);background:white;border-radius:12px;padding:7px 11px;min-height:42px;max-width:100%}
+#mood button,#mood summary {cursor:pointer;font-size:14px;font-weight:700}
+#mood button:disabled {opacity:.5;cursor:default}
+#mood button:hover:enabled {border-color:var(--cobalt)}
+#mood :focus-visible,.mood-launch:focus-visible {outline:3px solid var(--cobalt);outline-offset:2px}
+#mood #m-close,#mood #m-prev,#mood #m-next {width:42px;font-size:24px;line-height:1}
+#mood label {display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;font-size:14px}
+#mood .m-row {display:grid;grid-template-columns:40px repeat(5,minmax(0,1fr));gap:3px;margin:5px 0;font-size:14px}
+#mood [data-face] {display:grid;justify-items:center;font-size:13px;padding:3px 0;border-color:transparent;background:transparent}
+#mood [data-face] svg {width:min(10vw,42px)}
+#mood [aria-pressed=true],#mood #m-save {background:var(--yellow-soft);border-color:var(--ink)}
+#mood #m-save {flex:1;background:var(--yellow)}
+#mood input:not([type=date]) {width:100%;margin:8px 0}
+#mood .m-line {justify-content:space-between;margin:8px 0}
+#mood p,#m-range {font-size:14px;line-height:1.6}
+#mood p {color:var(--muted);margin:8px 0}
+#mood #m-jar {position:relative;display:grid;place-items:center;overflow:hidden;height:214px;background:radial-gradient(#ded8c9 1px,transparent 1px) 0 0/17px 17px,#fffaf0;border:2px solid var(--ink);border-radius:12px 12px 32px 32px;font-size:14px}
+#mood #m-jar button {position:absolute;top:0;left:0;min-height:0;padding:0;border:none;background:none;cursor:grab;touch-action:none;border-radius:50%;outline-offset:-3px}
+#m-jar svg {display:block;width:100%;pointer-events:none}
+#mood details {border-top:1px solid var(--line);margin-top:10px}
+#mood summary {padding:13px 0}
+#mood #m-log button {width:100%;text-align:left;margin-bottom:5px;overflow-wrap:anywhere}
+#m-log svg {width:28px;vertical-align:middle;margin-right:6px}
+@media(max-width:650px){
+ .mood-launch {padding:12px;gap:8px}
+ .mood-launch span:nth-of-type(2){display:none}
+ .mood-launch svg {width:28px}
+ .mood-launch strong {font-size:16px}
+ .mood-launch b {padding:9px;font-size:13px}
+ .m-body {padding:12px}
+}
+@media(max-width:360px){.mood-launch svg:nth-child(n+3){display:none}#mood .m-line button {padding:6px}}
+
+#m-activity {display:block;width:100%;min-height:42px;font:inherit;color:var(--ink);background:white;border:1px solid var(--line-strong);border-radius:12px;padding:6px}
+#m-summary {overflow-wrap:anywhere}
+body:has(#mood[open]) {overflow:hidden}
+
+/* Mood calendar, glass and expressions */
+#mood #m-reasons {border-block:1px solid var(--line);margin-top:8px;font-size:14px}
+#m-picked {display:block;color:var(--cobalt);font-weight:500;overflow-wrap:anywhere}
+#m-tags>div {display:flex;flex-wrap:wrap;align-items:center;gap:5px;margin-bottom:7px}
+#m-tags strong {color:var(--muted);width:34px}
+#mood #m-tags button {font-size:13px;padding:5px 8px;min-height:36px;border-radius:18px;overflow-wrap:anywhere}
+#mood #m-add {flex:none}
+#mood #m-custom {min-width:0;font-size:16px}
+#m-limit {display:block;margin-bottom:10px;color:var(--muted)}
+#m-days {display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px;text-align:center;font-size:13px;color:var(--muted);padding:8px 0}
+#mood #m-days button {display:flex;align-items:center;flex-direction:column;padding:3px 0;min-height:56px;font-size:12px;color:var(--ink);line-height:1.4}
+#m-days svg {width:min(8vw,34px)}
+#mood #m-days [aria-current] {border:2px solid var(--cobalt);color:var(--cobalt-deep)}
+#mood #m-days [aria-pressed=true] {background:var(--yellow)}
+#m-glass {position:relative;padding:13px 3px 6px;background:radial-gradient(ellipse at bottom,#d5e9ff80,transparent 70%)}
+#m-glass::before {content:"";position:absolute;top:2px;left:7%;width:86%;height:16px;border:2px solid #465574;border-radius:10px;background:linear-gradient(#ccdfe9,#fff 40%,#daedf6);z-index:3}
+#mood #m-jar {border:2px solid #465574;border-radius:40px 40px 35px 35px;box-shadow:inset 0 -8px 0 #91aec533,inset 0 0 0 5px #ffffffab,0 4px 0 #43557820;background:linear-gradient(102deg,#bddde766,transparent 16%,#fff9 43%,transparent 75%,#b3d7fa55),radial-gradient(#c9daeb 1px,transparent 1px) 0 0/20px 20px,#f7fcff}
+#m-jar::after {content:"";position:absolute;inset:18px 12px;pointer-events:none;border-inline:5px solid #ffffffa6;border-radius:24px;z-index:3}
+.m-wow,.m-held .m-expression {display:none}
+.m-held .m-wow {display:block}
+#mood #m-jar .m-held {cursor:grabbing}
+@media(prefers-reduced-motion:no-preference){
+ #mood :is([data-face],#m-jar button):not(.m-held) .m-eyes {transform-origin:24px 21px;animation:m-blink 4.1s var(--lag) 1}
+ #mood :is([data-face][aria-pressed=true],[data-face]:hover,#m-jar button:not(.m-held)) .m-face {transform-origin:50% 85%;animation:var(--gesture) 2s var(--lag) 2}
+ .m-kind-0 {--gesture:m-hop}
+ .m-kind-1 {--gesture:m-breathe}
+ .m-kind-2 {--gesture:m-nod}
+ .m-kind-3 {--gesture:m-tremble}
+}
+@keyframes m-blink {0%,35%,41%,85%,91%,100%{transform:scaleY(1)}38%,88%{transform:scaleY(.06)}}
+@keyframes m-hop {30%,60%{transform:none}38%,54%{transform:scale(1.12,.87)}46%{transform:translateY(-13%) scale(.93,1.08)}}
+@keyframes m-breathe {50%{transform:scale(1.06,.91)}}
+@keyframes m-nod {50%{transform:rotate(-9deg) scaleY(.93)}}
+@keyframes m-tremble {30%,55%{transform:none}35%,45%{transform:rotate(5deg)}40%,50%{transform:rotate(-5deg)}}
+@media(max-width:400px){
+ #mood .m-line:has(#m-calendar) {gap:3px}
+ #mood .m-line:has(#m-calendar) button {padding:5px;font-size:13px}
+ #mood .m-line:has(#m-calendar) h3 {font-size:14px}
+}

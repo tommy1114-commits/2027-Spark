@@ -440,6 +440,7 @@
       addField(details, "標題", row, "title", { max: 100, onEdit: v => { summary.textContent = v || "未命名札記"; } });
       addField(details, "日期", row, "date", { type: "date" });
       addField(details, "摘要", row, "excerpt", { type: "textarea", max: 1400 });
+      if (window.SPARK_MOOD) details.append(btn("記下這天的心情", () => window.SPARK_MOOD.open(row.date)));
       addField(details, "全文網址", row, "url", { type: "url", placeholder: "https://" });
     });
 

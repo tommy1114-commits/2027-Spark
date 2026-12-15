@@ -366,6 +366,12 @@
     revInput.maxLength = 1000;
     revInput.addEventListener("input", () => { draft12w.review = revInput.value; markDirty(); });
     revSec.append(revInput);
+    if (window.SPARK_MOOD) {
+      const mood = el("button", "p12-btn", "回顧近 7 天心情");
+      mood.type = "button";
+      mood.onclick = () => window.SPARK_MOOD.open(null, true);
+      revSec.append(mood);
+    }
     bodyEl.append(revSec);
   }
 
