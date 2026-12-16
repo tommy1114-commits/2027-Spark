@@ -8,39 +8,109 @@
     ["comfort", "自在程度", "參加時，我有多自在、放鬆？", 15]
   ];
   const quadrants = { explore: "嘗試探索區", prioritize: "優先投入區", low: "低優先區", recharge: "個人充電區" };
-  const categories = ["閱讀", "運動", "戶外", "Podcast", "語言學習", "藝文", "咖啡與美食", "設計與創作", "社交", "其他"];
+  const categories = [
+    "世界好奇心",
+    "生活新體驗",
+    "人際與社交",
+    "觀察與思考",
+    "創造與表達",
+    "玩心與隨性"
+  ];
   const statuses = { interested: "想嘗試", scheduled: "已安排", tried: "已體驗", ongoing: "持續參與", paused: "暫時擱置" };
   const frequencies = { undecided: "尚未決定", weekly: "每週", biweekly: "每兩週", monthly: "每月", occasional: "偶爾", once: "單次" };
   const transformations = [
-    ["一個人去圖書館看書", "發起一起閱讀聚會", "閱讀"],
-    ["一個人去路易莎", "咖啡交流、手沖課程", "咖啡與美食"],
-    ["一個人去大湖公園跑步", "參加固定跑團", "運動"],
-    ["一個人看棒球", "球迷揪團進場", "運動"],
-    ["一個人聽 Podcast", "參加聽友聚會", "Podcast"],
-    ["一個人逛書店", "書店讀書會、新書分享會", "閱讀"],
-    ["一個人看日劇或電影", "電影欣賞與映後交流", "藝文"],
-    ["一個人研究設計美感", "小型設計工作坊", "設計與創作"],
-    ["一個人騎自行車", "假日單車團", "戶外"],
-    ["一個人學英文", "英語會話小組", "語言學習"]
+    ["一個人去圖書館看書", "發起一起看書的活動", "人際與社交"],
+    ["一個人去路易莎", "探索新的咖啡廳或參加手沖體驗", "生活新體驗"],
+    ["一個人去大湖公園跑步", "嘗試新的運動或加入跑團", "生活新體驗"],
+    ["一個人看棒球", "棒球球迷聚會", "人際與社交"],
+    ["一個人聽 Podcast", "Podcast 聽友聚會", "人際與社交"],
+    ["一個人逛書店", "參加讀書會或拜訪獨立書店", "生活新體驗"],
+    ["一個人看日劇或電影", "看完電影後記錄自己的觀點並找人聊聊", "觀察與思考"],
+    ["一個人研究設計美感", "嘗試一種陌生的創作方式或設計海報", "創造與表達"],
+    ["一個人騎自行車", "小型單車團", "人際與社交"],
+    ["一個人學英文", "參加讀書會或語言交流活動", "人際與社交"]
   ];
+
+  // 41 exploration items across 6 directions + 4 non-overlapping existing social gems
   const examples = [
-    ["自己發起一起看書活動", "閱讀", 9, 9, "每月找一群人一起閱讀。公園、校園、咖啡廳都可以，實體書和電子書皆可。"],
-    ["固定參加排球團", "運動", 10, 9],
-    ["Podcast 聽友聚會", "Podcast", 9, 8],
-    ["小型登山團", "戶外", 8, 8],
-    ["英語會話交流", "語言學習", 8, 8],
-    ["固定羽球團", "運動", 8, 8],
-    ["書籍主題討論會", "閱讀", 9, 7],
-    ["棒球球迷聚會", "運動", 9, 7],
-    ["平面設計實作課程", "設計與創作", 8, 7],
-    ["咖啡手沖體驗課", "咖啡與美食", 8, 7],
-    ["電影映後交流聚會", "藝文", 8, 7],
-    ["小型單車團", "戶外", 8, 6],
-    ["陌生人聯誼", "社交", 4, 8],
-    ["獨自到咖啡廳閱讀", "閱讀", 9, 2],
-    ["獨自跑步", "運動", 8, 1],
-    ["沒有興趣的大型購物展", "其他", 3, 2]
+    // 1. 世界好奇心 (6)
+    ["聽一場不熟悉領域的講座", "世界好奇心", 8, 6],
+    ["了解一個陌生的職業", "世界好奇心", 8, 7],
+    ["閱讀一本不同於平常喜好的書", "世界好奇心", 8, 2],
+    ["探索不同國家的文化與生活方式", "世界好奇心", 9, 6],
+    ["參觀科技或設計展覽", "世界好奇心", 9, 5],
+    ["看一部陌生主題的紀錄片", "世界好奇心", 8, 1],
+
+    // 2. 生活新體驗 (8)
+    ["隨機選擇一個捷運站探索", "生活新體驗", 8, 4],
+    ["拜訪沒去過的獨立書店", "生活新體驗", 9, 3],
+    ["探索新的咖啡廳", "生活新體驗", 8, 3],
+    ["體驗陶藝或其他手作課程", "生活新體驗", 8, 7],
+    ["欣賞音樂會、舞台劇或管風琴演奏", "生活新體驗", 9, 4],
+    ["嘗試新的運動", "生活新體驗", 7, 7],
+    ["一個人到陌生的城市小旅行", "生活新體驗", 9, 2],
+    ["參加市集或藝文活動", "生活新體驗", 8, 6],
+
+    // 3. 人際與社交 (7 new + 4 kept unique existing gems)
+    ["參加陌生人的聚會", "人際與社交", 5, 8],
+    ["發起一起看書的活動", "人際與社交", 9, 9, "每月找一群人一起閱讀。公園、校園、咖啡廳都可以，實體書和電子書皆可。"],
+    ["參加羽球或排球團體", "人際與社交", 9, 9],
+    ["參加志工活動", "人際與社交", 7, 8],
+    ["認識不同職業或背景的人", "人際與社交", 8, 8],
+    ["邀請朋友一起探索新地方", "人際與社交", 9, 8],
+    ["參加讀書會或語言交流活動", "人際與社交", 8, 8],
+    ["Podcast 聽友聚會", "人際與社交", 9, 8],
+    ["小型登山團", "人際與社交", 8, 8],
+    ["棒球球迷聚會", "人際與社交", 9, 7],
+    ["小型單車團", "人際與社交", 8, 6],
+
+    // 4. 觀察與思考 (6)
+    ["看完電影後記錄自己的觀點", "觀察與思考", 9, 2],
+    ["記錄一本書帶給自己的啟發", "觀察與思考", 8, 2],
+    ["觀察城市中的建築與設計", "觀察與思考", 8, 3],
+    ["用照片記錄生活中的有趣細節", "觀察與思考", 9, 2],
+    ["思考一個自己感興趣的問題", "觀察與思考", 8, 1],
+    ["記錄今天令人意外的事情", "觀察與思考", 8, 1],
+
+    // 5. 創造與表達 (7)
+    ["製作一個有趣的小 App", "創造與表達", 9, 4],
+    ["設計一張海報", "創造與表達", 8, 3],
+    ["拍攝一段生活短片", "創造與表達", 8, 4],
+    ["寫一篇生活札記", "創造與表達", 9, 2],
+    ["製作自己的 Podcast", "創造與表達", 8, 6],
+    ["練習分享一個生活故事", "創造與表達", 8, 7],
+    ["嘗試一種陌生的創作方式", "創造與表達", 7, 4],
+
+    // 6. 玩心與隨性 (7)
+    ["安排一個完全沒有行程的下午", "玩心與隨性", 9, 1],
+    ["隨機選擇一部電影觀看", "玩心與隨性", 8, 2],
+    ["到公園草地看書", "玩心與隨性", 9, 2],
+    ["尋找城市裡好吃的小點心", "玩心與隨性", 9, 3],
+    ["不看地圖，隨意在陌生街區散步", "玩心與隨性", 8, 3],
+    ["玩一款沒接觸過的遊戲", "玩心與隨性", 8, 4],
+    ["做一件沒有實用目的、純粹覺得好玩的事", "玩心與隨性", 9, 4]
   ];
+
+  const V1_SUPERSEDED_NAMES = new Set([
+    "自己發起一起看書活動",
+    "固定參加排球團",
+    "英語會話交流",
+    "固定羽球團",
+    "書籍主題討論會",
+    "平面設計實作課程",
+    "咖啡手沖體驗課",
+    "電影映後交流聚會",
+    "陌生人聯誼",
+    "獨自到咖啡廳閱讀",
+    "獨自跑步",
+    "沒有興趣的大型購物展"
+  ]);
+  const V1_KEPT_CATEGORY_MAP = {
+    "Podcast 聽友聚會": "人際與社交",
+    "小型登山團": "人際與社交",
+    "棒球球迷聚會": "人際與社交",
+    "小型單車團": "人際與社交"
+  };
 
   const record = value => value && typeof value === "object" && !Array.isArray(value) ? value : {};
   const str = (value, length) => typeof value === "string" ? value.trim().slice(0, length) : "";
@@ -75,7 +145,7 @@
   }
 
   function interpretation(total) {
-    if (total === null) return "待完成評估";
+    if (total === null) return "自由探索中";
     if (total >= 80) return "非常值得優先投入";
     if (total >= 65) return "值得嘗試看看";
     if (total >= 45) return "偶爾參加即可";
@@ -117,15 +187,69 @@
     };
   }
 
-  function matrix(raw) {
-    const input = record(raw);
-    const rows = Array.isArray(input.activities) ? input.activities : raw == null ? examples.map((example, index) => {
+  function buildDefaultExamples() {
+    return examples.map((example, index) => {
       const [name, category, enjoyment, interaction, description] = example;
       return {
-        id: "activity-example-" + (index + 1), name, category, description, isExample: true,
-        ratings: { enjoyment, interaction }, frequency: index === 0 ? "monthly" : "undecided"
+        id: "activity-explore-" + (index + 1),
+        name,
+        category,
+        description: description || "",
+        isExample: true,
+        ratings: { enjoyment, interaction },
+        frequency: name === "發起一起看書的活動" ? "monthly" : "undecided"
       };
-    }) : [];
+    });
+  }
+
+  function isUntouchedV1Example(row) {
+    return row.isExample === true &&
+      row.experiences.length === 0 &&
+      !row.notes &&
+      !row.location &&
+      !row.url &&
+      row.favorite !== true &&
+      row.status === "interested" &&
+      !row.updatedAt &&
+      row.ratings.repeatContact === null &&
+      row.ratings.comfort === null;
+  }
+
+  function matrix(raw) {
+    const input = record(raw);
+    const hasActivities = Array.isArray(input.activities);
+    const incomingVersion = Number(input.schemaVersion) || (hasActivities ? 1 : 2);
+    let rows;
+
+    if (!hasActivities) {
+      rows = raw == null ? buildDefaultExamples() : [];
+    } else if (incomingVersion < 2) {
+      const existing = input.activities
+        .map((row, index) => activity(row, "activity-import-" + (index + 1)))
+        .filter(row => row.name);
+      const kept = [];
+      for (const row of existing) {
+        if (isUntouchedV1Example(row) && V1_SUPERSEDED_NAMES.has(row.name)) {
+          continue;
+        }
+        if (isUntouchedV1Example(row) && Object.hasOwn(V1_KEPT_CATEGORY_MAP, row.name)) {
+          kept.push({ ...row, category: V1_KEPT_CATEGORY_MAP[row.name] });
+        } else {
+          kept.push(row);
+        }
+      }
+      const existingNames = new Set(kept.map(row => row.name));
+      for (const seed of buildDefaultExamples()) {
+        if (!existingNames.has(seed.name)) {
+          kept.push(seed);
+          existingNames.add(seed.name);
+        }
+      }
+      rows = kept;
+    } else {
+      rows = input.activities;
+    }
+
     const normalized = rows.map((row, index) => activity(row, "activity-import-" + (index + 1))).filter(row => row.name);
     const reserved = new Set(normalized.map(row => row.id));
     const seen = new Set();
@@ -138,7 +262,7 @@
       }
       seen.add(row.id);
     });
-    return { ...input, schemaVersion: input.schemaVersion || 1, activities: normalized };
+    return { ...input, schemaVersion: 2, activities: normalized };
   }
 
   function upgrade(content) {

@@ -218,18 +218,26 @@
     for (const type of ["pointerup", "pointercancel", "lostpointercapture"]) handle.addEventListener(type, finish);
   }
 
+  function pickRandomActivity(category = "") {
+    const all = activities().filter(row => row.status !== "paused");
+    const pool = category ? all.filter(row => row.category === category) : all;
+    const candidates = pool.length ? pool : activities();
+    if (!candidates.length) return null;
+    return candidates[Math.floor(Math.random() * candidates.length)];
+  }
+
   function renderSummary(panel, matrix, preview) {
     const rows = matrix.activities;
     const ranked = rows.map(row => ({ row, result: evaluate(row) }));
     const priority = ranked.filter(item => item.result.quadrant === "prioritize");
-    const incomplete = ranked.filter(item => item.result.total === null);
+    const explored = rows.filter(row => row.status === "tried" || row.status === "ongoing" || row.experiences.length > 0).length;
     const recommended = priority.filter(item => item.result.total !== null && item.row.status !== "paused")
       .sort((a, b) => b.result.total - a.result.total).slice(0, 3);
     const body = el("div", "am-summary");
     const summaryText = el("div", "am-summary-text");
     summaryText.append(el("p", "am-subtitle", "Activity Selection Matrix"));
     const metrics = el("dl", "am-metrics");
-    for (const [label, value] of [["活動", rows.length], ["優先投入", priority.length], ["待完成評估", incomplete.length]]) {
+    for (const [label, value] of [["探索活動", rows.length], ["優先投入", priority.length], ["已體驗", explored]]) {
       const metric = el("div");
       metric.append(el("dt", "", label), el("dd", "", value));
       metrics.append(metric);
@@ -249,14 +257,19 @@
       });
       recommendations.append(list);
     } else {
-      recommendations.append(el("p", "am-muted", rows.length ? "完成優先投入區活動的四項評分，即可在這裡看到推薦。" : "新增一項你想評估的活動，開始建立矩陣。"));
+      recommendations.append(el("p", "am-muted", rows.length ? "替有興趣的活動加上感覺分數，或隨機抽一個打破生活慣性。" : "新增一項想探索的生活活動，開始建立靈感矩陣。"));
     }
     summaryText.append(recommendations);
     const actions = el("div", "am-actions");
     const add = button("新增活動", () => open(null, true), "am-button am-primary");
+    const randomBtn = button("隨機抽靈感", () => {
+      const picked = pickRandomActivity();
+      if (picked) open(picked.id);
+      else open();
+    });
     const view = button("查看完整矩陣", () => open());
-    add.disabled = view.disabled = preview;
-    actions.append(add, view);
+    add.disabled = randomBtn.disabled = view.disabled = preview;
+    actions.append(add, randomBtn, view);
     summaryText.append(actions);
     body.append(summaryText, chart(rows, { mode: "summary" }));
     panel.append(body);
@@ -371,11 +384,50 @@
     else if (tab === "ideas") renderIdeas(body);
     else {
       const intro = el("div", "am-intro");
-      intro.append(el("p", "", "選擇自己真正喜歡的活動，讓認識新朋友成為生活中自然發生的事。"),
-        button("新增活動", () => { workspaceScroll = main.scrollTop; editActivity(); }, "am-button am-primary"));
+      const introActions = el("div", "am-intro-actions");
+      const randomBtn = button("隨機抽一個靈感", () => {
+        const picked = pickRandomActivity(filters.category);
+        if (!picked) {
+          showStatus("目前沒有可抽選的活動，先新增一項吧。", true);
+          return;
+        }
+        workspaceScroll = main.scrollTop;
+        detail(picked.id, () => workspace(activeTab, true));
+      });
+      introActions.append(
+        randomBtn,
+        button("新增活動", () => { workspaceScroll = main.scrollTop; editActivity(); }, "am-button am-primary")
+      );
+      intro.append(el("p", "", "探索生活、打破慣性，讓好奇心、故事與玩心自然發生。"), introActions);
       body.append(intro);
       if (tab === "matrix") {
-        body.append(chart(activities(), {
+        const allRows = activities();
+        const counts = new Map();
+        for (const row of allRows) counts.set(row.category, (counts.get(row.category) || 0) + 1);
+        const pillCats = [...new Set([...data.categories, ...allRows.map(row => row.category)])];
+        const pills = el("div", "am-cat-pills");
+        pills.setAttribute("role", "group");
+        pills.setAttribute("aria-label", "依探索方向篩選四象限");
+        const allPill = button("全部 (" + allRows.length + ")", () => {
+          filters.category = "";
+          workspace("matrix");
+        }, "am-cat-pill");
+        allPill.setAttribute("aria-pressed", String(!filters.category));
+        pills.append(allPill);
+        for (const cat of pillCats) {
+          const n = counts.get(cat) || 0;
+          if (!n && !data.categories.includes(cat)) continue;
+          const pill = button(cat + " (" + n + ")", () => {
+            filters.category = filters.category === cat ? "" : cat;
+            workspace("matrix");
+          }, "am-cat-pill");
+          pill.setAttribute("aria-pressed", String(filters.category === cat));
+          pills.append(pill);
+        }
+        body.append(pills);
+
+        const chartRows = filters.category ? allRows.filter(row => row.category === filters.category) : allRows;
+        body.append(chart(chartRows, {
           pick: (rows, x, y) => {
             workspaceScroll = main.scrollTop;
             if (rows.length === 1) detail(rows[0].id);
@@ -387,13 +439,13 @@
             chooseActivityToMove(point, x, y);
           },
           filter: key => {
-            Object.assign(filters, { query: "", category: "", quadrant: key, status: "" });
+            Object.assign(filters, { query: "", quadrant: key, status: "" });
             workspace("list");
           }
         }));
-        body.append(el("p", "am-muted", "拖曳圓點可調整享受程度和自然互動，點選可查看活動。"));
+        body.append(el("p", "am-muted", "拖曳圓點可依當下感覺微調位置，點選可查看、編輯或刪除活動。"));
       }
-      renderList(body);
+      renderList(body, tab === "matrix");
     }
     if (restore) main.scrollTop = workspaceScroll;
   }
@@ -476,17 +528,17 @@
     return node;
   }
 
-  function renderList(body) {
+  function renderList(body, syncChartOnCategory = false) {
     const tool = el("div", "am-filters");
     const search = input(filters.query, "search");
     search.placeholder = "搜尋活動名稱";
     const categoryOptions = [...new Set([...data.categories, ...activities().map(row => row.category)])];
     const fields = [
       ["query", "搜尋", search],
-      ["category", "分類", select(filters.category, [["", "所有分類"], ...categoryOptions.map(name => [name, name])])],
-      ["quadrant", "象限", select(filters.quadrant, [["", "所有象限"], ...Object.entries(data.quadrants), ["unrated", "待評估座標"]])],
+      ["category", "探索方向", select(filters.category, [["", "所有探索方向"], ...categoryOptions.map(name => [name, name])])],
+      ["quadrant", "象限", select(filters.quadrant, [["", "所有象限"], ...Object.entries(data.quadrants), ["unrated", "尚未定位"]])],
       ["status", "狀態", select(filters.status, [["", "所有狀態"], ...Object.entries(data.statuses)])],
-      ["sort", "排序", select(filters.sort, [["total", "綜合分數"], ["enjoyment", "享受程度"], ["interaction", "自然互動"], ["updated", "最近更新"]])]
+      ["sort", "排序", select(filters.sort, [["total", "綜合感覺"], ["enjoyment", "享受程度"], ["interaction", "自然互動"], ["updated", "最近更新"]])]
     ];
     const list = el("div", "am-list");
     const count = el("p", "am-muted am-list-count");
@@ -512,6 +564,11 @@
     for (const [key, label, control] of fields) {
       control.addEventListener(key === "query" ? "input" : "change", () => {
         filters[key] = control.value;
+        if (syncChartOnCategory && key === "category") {
+          workspaceScroll = main.scrollTop;
+          workspace("matrix", true);
+          return;
+        }
         refresh();
       });
       tool.append(field(label, control));
@@ -529,8 +586,8 @@
       detail(row.id, returnTo);
     }, "am-name-button");
     const tags = el("div", "am-tags");
-    tags.append(badge(quadrantName(result.quadrant), result.quadrant), badge(data.statuses[row.status]));
-    if (row.isExample) tags.append(badge("範例 · 待確認"));
+    tags.append(badge(row.category), badge(quadrantName(result.quadrant), result.quadrant), badge(data.statuses[row.status]));
+    if (row.isExample) tags.append(badge("預設靈感"));
     if (row.favorite) tags.append(badge("優先關注"));
     copy.append(name, tags, el("p", "am-muted", "享受 " + (result.x ?? "未評") + " · 互動 " + (result.y ?? "未評") + " · " + (result.total === null ? result.label : result.total + " 分")));
     const compare = button("比較", () => {
@@ -605,7 +662,7 @@
     const result = evaluate(row);
     const tags = el("div", "am-tags");
     tags.append(badge(row.category), badge(quadrantName(result.quadrant), result.quadrant), badge(data.statuses[row.status]), badge(data.frequencies[row.frequency]));
-    if (row.isExample) tags.append(badge("範例 · 分數可修改"));
+    if (row.isExample) tags.append(badge("預設靈感 · 可自由修改"));
     if (row.favorite) tags.append(badge("優先關注"));
     body.append(back("返回活動", returnTo), tags);
     body.append(el("p", "am-detail-score", result.total === null ? result.label : result.total + " 分 · " + result.label));
@@ -797,7 +854,7 @@
     if (previous) extras.open = Boolean(draft.location || draft.url || draft.description || draft.notes);
     const source = byId(preset.sourceActivityId);
     if (source) node.append(el("p", "am-muted", "從「" + source.name + "」建立另一個活動，請重新評估。"));
-    node.append(group(field("活動名稱", name), field("活動分類", category)), suggestions, ratingFields(draft.ratings, refresh), preview, extras, controls);
+    node.append(group(field("活動名稱", name), field("探索方向", category)), suggestions, ratingFields(draft.ratings, refresh), preview, extras, controls);
     name.addEventListener("input", refresh);
     refresh();
   }
