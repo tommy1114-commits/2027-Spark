@@ -46,8 +46,11 @@
     <details id="m-log"><summary>查看或編輯紀錄</summary><div></div></details>
     <details><summary>儲存與私人同步</summary>
     <p>預設只存在此瀏覽器，清除網站資料會遺失。同步會將所有紀錄與備註傳到你設定的試算表，試算表共用者也能閱讀。</p>
-    <input id="m-pass" type="password" autocomplete="off" aria-label="心情同步密碼" placeholder="心情同步密碼">
-    <button id="m-sync">合併本機與雲端紀錄</button><p id="m-result" role="status"></p></details>
+    <p>啟用後，這個瀏覽器會以明文記住心情密碼並自動同步。請只在私人裝置使用。</p>
+    <input id="m-pass" name="moodPassword" type="password" autocomplete="off" aria-label="心情同步密碼" placeholder="心情同步密碼（至少 16 字元）">
+    <button id="m-sync" type="button">啟用自動同步</button>
+    <button id="m-forget" type="button" hidden>停止同步並忘記密碼</button></details>
+    <p id="m-result" role="status"></p>
     </div>`;
   document.body.append(box);
   const $=id=>box.querySelector('#m-'+id);
@@ -146,6 +149,7 @@
     anchor=weekly?today():date; if(weekly&&date<shift(today(),-6))anchor=shift(today(),-7*Math.floor((Date.parse(today())-Date.parse(date))/604800000));
     reset();
     $('status').textContent=remove?'已刪除':'已收進收藏罐，儲存於本機。';
+    autoSync();
     render();
     if(!remove)$(calendar?'days':'jar').scrollIntoView({block:'nearest'});
   }
@@ -158,6 +162,7 @@
   function openMood(date,week=false,project=""){
     calendar=false;selectedDay='';$('log').open=false;anchor=date||today();weekly=week;reset();$('date').value=anchor;$('status').textContent='';$('result').textContent='';
     if(project){$("activity").add(new Option(project,project));$("activity").value=project;} box.showModal();box.scrollTop=0;render();
+    autoSync();
     if(week)$('week').scrollIntoView({block:'center'});
   };
   launch.onclick=()=>openMood();
@@ -334,19 +339,54 @@
     observer.observe(jar);
     return ()=>{observer.disconnect();cancelAnimationFrame(frame)};
   }
-  $('sync').onclick=async()=>{
-    const url=window.SPARK_APP.getApiUrl(),password=$('pass').value;
+  const settingsKey=key+':sync';
+  let busy=false,queued=false,generation=0;
+  function settings(){
+    try{return JSON.parse(localStorage.getItem(settingsKey))}catch{return null}
+  }
+  function controls(){
+    const saved=settings(),active=saved?.url===window.SPARK_APP.getApiUrl() && !!saved?.password;
+    $('pass').hidden=active;
+    $('forget').hidden=!saved;
+    $('sync').textContent=active?'立即同步':'啟用自動同步';
+    $('result').textContent=active?'上次同步 '+new Date(saved.time).toLocaleString():
+      saved?'雲端網址已變更，自動同步暫停。請確認網址後重新輸入密碼。':'';
+  }
+  function autoSync(){
+    if(settings())sync(false);
+  }
+  $('forget').onclick=()=>{
+    localStorage.removeItem(settingsKey);
+    generation++;
+    queued=false;
+    $('pass').value='';
+    controls();
+    $('result').textContent='已停止自動同步並忘記密碼。本機和雲端紀錄仍保留。';
+    $('pass').focus();
+  };
+  $('sync').onclick=()=>sync(true);
+  $('pass').onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();sync(true)}};
+  async function sync(manual){
+    if(busy){queued=true;return}
+    const url=window.SPARK_APP.getApiUrl(),saved=settings(),start=generation;
+    const password=saved?.url===url?saved.password:manual?$('pass').value:'';
+    if(!manual&&!password){controls();return}
     const editorPassword=getCloudPassword();
     if(!/^https:\/\/script\.google\.com\/macros\/s\/[\w-]+\/exec$/.test(url)||!editorPassword){
       $('result').textContent='請先到「雲端編輯」設定 Apps Script 的 /exec 網址與編輯密碼。';return;
     }
     if(password.length<16){
-      $('result').textContent='請輸入至少 16 字元的心情同步密碼。';return;
+      $('result').textContent='請輸入至少 16 字元的心情同步密碼。';$('pass').focus();return;
     }
+    if(!navigator.onLine){
+      $('result').textContent=saved?.url===url?'離線中，連線後會自動同步。':'目前離線，請連線後再啟用。';return;
+    }
+    busy=true;
     $('sync').disabled=true;$('result').textContent='同步中…';
     try{
       const response=await fetch(url,{method:'POST',body:JSON.stringify({action:'syncMoodV2',password:editorPassword,moodPassword:password,rows:read()}),signal:AbortSignal.timeout(30000)});
       const data=await response.json();
+      if(start!==generation||url!==window.SPARK_APP.getApiUrl()){controls();return}
       if(data?.ok===false){
         const messages=new Map([
           ['編輯密碼錯誤，請檢查雲端設定。','雲端編輯密碼錯誤，請到「雲端編輯」更新設定。'],
@@ -366,9 +406,31 @@
         return;
       }
       if(!data.ok||!Array.isArray(data.rows))throw Error();
-      merge(data.rows);$('result').textContent='已合併紀錄。';if(box.open)render();
-    }catch{$('result').textContent='同步未完成，請確認網路及 Apps Script 的 /exec 部署網址。'}
-    finally{$('pass').value='';$('sync').disabled=false}
+      const before=localStorage.getItem(key);
+      merge(data.rows);
+      localStorage.setItem(settingsKey,JSON.stringify({url,password,time:Date.now()}));
+      $('pass').value='';
+      controls();
+      if(box.open&&before!==localStorage.getItem(key))render();
+    }catch{
+      if(start===generation)$('result').textContent='同步未完成，請確認網路、瀏覽器儲存空間及雲端設定後再試。';
+    }finally{
+      busy=false;
+      $('sync').disabled=false;
+      if(queued){queued=false;autoSync()}
+    }
   };
+  controls();
+  autoSync();
+  addEventListener('online',autoSync);
+  addEventListener('pageshow',e=>{if(e.persisted)autoSync()});
+  document.addEventListener('visibilitychange',()=>{if(!document.hidden)autoSync()});
+  setInterval(()=>{if(box.open&&!document.hidden&&!busy)autoSync()},60000);
+  addEventListener('storage',e=>{
+    if(!e.key||e.key===settingsKey){
+      if(settings()?.password==null)generation++;
+      controls();
+    }
+  });
   addEventListener('storage',e=>{if(e.key===key&&box.open)render()});
 })();
