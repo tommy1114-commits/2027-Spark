@@ -212,7 +212,10 @@
   }
 
   function cleanDraftForSave(src) {
-    const out = app.ensureSchema(clone(src));
+    const copy = clone(src);
+    for(const row of [...(copy.plans||[]),...(copy.goals12w||[])]) row.sparkId ||= crypto.randomUUID();
+    for(const row of copy.plans||[]) for(const k of row.keyActions||[]) if(k && typeof k==="object") k.sparkId ||= crypto.randomUUID();
+    const out = app.ensureSchema(copy);
     out.plans = (out.plans || []).map(p => ({
       ...p,
       keyActions: (p.keyActions || []).filter(k => (k?.text || "").trim())

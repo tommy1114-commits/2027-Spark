@@ -879,7 +879,7 @@
       const plan = {
         title: title.value.trim(), timeframe: date.value, status: date.value ? "todo" : "",
         note: [location.value.trim() && "地點 · " + location.value.trim(), note.value.trim()].filter(Boolean).join("\n").slice(0, 250),
-        url: data.httpUrl(url.value), keyActions: [], sourceActivityId: row.id
+        url: data.httpUrl(url.value), sparkId: crypto.randomUUID(), keyActions: [], sourceActivityId: row.id
       };
       if (next.plans.some(item => item.sourceActivityId === plan.sourceActivityId &&
         item.title === plan.title && item.timeframe === plan.timeframe && item.url === plan.url && item.note === plan.note)) {

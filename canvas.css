@@ -1,0 +1,430 @@
+.sc-entry {
+  color: var(--cobalt);
+  margin: 8px 0;
+  font-weight: 700;
+}
+#sc {
+  inset: 0;
+  width: 100vw;
+  height: 100dvh;
+  max-width: none;
+  max-height: none;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: var(--cream);
+  color: var(--ink);
+  font: 15px/1.55 var(--font-sans);
+  overflow: hidden;
+}
+#sc[open] {
+  display: flex;
+  flex-direction: column;
+}
+body:has(#sc[open]) {
+  overflow: hidden;
+}
+#sc :is(header, nav) {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  background: var(--paper);
+  padding: 10px;
+  z-index: 3;
+}
+#sc header {
+  border-bottom: 1px solid var(--line);
+}
+#sc strong {
+  flex: 1;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+#sc small {
+  color: var(--cobalt);
+  font-weight: 700;
+}
+#sc button {
+  background: transparent;
+  border: 0;
+  color: inherit;
+  font: inherit;
+  font-weight: 700;
+  padding: 8px 11px;
+  border-radius: 5px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+#sc button:hover,
+#sc .chosen {
+  background: var(--cobalt);
+  color: white;
+}
+#sc button:focus-visible {
+  outline: 3px solid var(--coral);
+}
+#sc nav {
+  position: absolute;
+  bottom: 14px;
+  align-self: center;
+  max-width: 96%;
+  overflow: auto;
+  border: 1px solid var(--ink);
+  border-radius: 10px;
+  box-shadow: 3px 4px var(--ink);
+}
+#sc nav button:nth-child(4) {
+  background: var(--yellow);
+  color: var(--ink);
+}
+#sc .sc-view {
+  flex: 1;
+  position: relative;
+  overflow: hidden;
+  touch-action: none;
+  user-select: none;
+}
+#sc .dotted {
+  background-image: radial-gradient(#d5cbb9 1px, transparent 1px);
+  background-size: 22px 22px;
+}
+#sc .sc-world {
+  position: absolute;
+  transform-origin: 0 0;
+  width: 0;
+  height: 0;
+}
+#sc article {
+  position: absolute;
+  border: 1px solid #18213844;
+  border-radius: 7px;
+  box-shadow: 2px 3px #1a213813;
+  display: flex;
+  flex-direction: column;
+}
+#sc .chapter {
+  background-blend-mode: screen;
+  background-image: linear-gradient(#fff6, #fff6);
+  box-shadow: none;
+}
+#sc .handle {
+  text-align: left;
+  font-size: 20px;
+  cursor: grab;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  padding: 12px 16px;
+  flex: none;
+}
+#sc .sc-body {
+  padding: 0 16px 16px;
+  white-space: pre-wrap;
+  overflow: auto;
+  overflow-wrap: anywhere;
+}
+#sc .sc-body img {
+  width: 100%;
+  max-height: 340px;
+  object-fit: contain;
+}
+#sc .sc-body label {
+  display: block;
+  border-top: 1px solid #18213820;
+  padding: 6px 0;
+}
+#sc input[type="checkbox"] {
+  accent-color: var(--cobalt);
+  margin-right: 8px;
+  width: 18px;
+  height: 18px;
+}
+#sc .picked {
+  outline: 3px solid var(--cobalt);
+}
+#sc article i {
+  position: absolute;
+  width: 15px;
+  height: 15px;
+  display: none;
+  background: var(--cobalt);
+  border: 2px solid white;
+  border-radius: 50%;
+  cursor: crosshair;
+}
+#sc article:hover i,
+#sc article.picked i {
+  display: block;
+}
+#sc .size {
+  right: -6px;
+  bottom: -6px;
+  cursor: nwse-resize;
+  border-radius: 2px;
+}
+#sc .p0 {
+  top: -8px;
+  left: calc(50% - 7px);
+}
+#sc .p1 {
+  right: -8px;
+  top: 50%;
+}
+#sc .p2 {
+  bottom: -8px;
+  left: 50%;
+}
+#sc .p3 {
+  left: -8px;
+  top: 50%;
+}
+#sc svg {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: visible;
+  z-index: 1;
+  pointer-events: none;
+}
+#sc canvas {
+  position: absolute;
+  right: 14px;
+  bottom: 100px;
+  background: white;
+  border: 1px solid var(--line);
+}
+#sc .lasso {
+  position: absolute;
+  border: 1px solid blue;
+  background: #2542d722;
+}
+#sc aside,
+#sc .picker {
+  background: var(--paper);
+  padding: 20px;
+  overflow: auto;
+}
+#sc aside {
+  position: absolute;
+  right: 12px;
+  top: 76px;
+  bottom: 94px;
+  width: min(310px, 95vw);
+  border: 1px solid var(--line-strong);
+  z-index: 2;
+  border-radius: 8px;
+}
+#sc aside label {
+  display: block;
+  margin: 10px 0;
+  font-weight: 700;
+}
+#sc aside :is(input:not([type="checkbox"]), select, textarea) {
+  display: block;
+  width: 100%;
+  border: 1px solid var(--line-strong);
+  background: white;
+  font: inherit;
+  padding: 6px;
+  min-height: 40px;
+}
+#sc textarea {
+  height: 115px;
+}
+#sc .picker {
+  margin: auto;
+  width: min(530px, 94vw);
+  border-top: 10px solid var(--yellow);
+}
+#sc .picker button {
+  display: block;
+  text-align: left;
+  width: 100%;
+  border-bottom: 1px solid var(--line);
+}
+#sc .reading {
+  overflow: auto;
+  touch-action: auto;
+  padding: 16px 16px 110px;
+}
+#sc .reading .sc-world {
+  position: static;
+  width: min(680px, 100%);
+  height: auto;
+  margin: auto;
+}
+#sc .reading article {
+  position: relative;
+  inset: auto !important;
+  width: 100% !important;
+  height: auto !important;
+  margin-bottom: 12px;
+}
+#sc .reading i {
+  display: none;
+}
+#sc .reading article > button:last-child {
+  align-self: end;
+  color: var(--cobalt);
+}
+@media (max-width: 700px) {
+  #sc header {
+    font-size: 13px;
+    flex-wrap: wrap;
+  }
+  #sc header small {
+    order: 5;
+    width: 100%;
+  }
+  #sc button {
+    padding: 9px;
+  }
+  #sc aside {
+    top: 95px;
+    right: 2.5vw;
+    width: 95vw;
+  }
+  #sc canvas {
+    display: none;
+  }
+  #sc nav {
+    gap: 0;
+    padding: 5px;
+  }
+}
+
+#sc header em {
+  background: var(--yellow);
+  font: bold italic 25px Georgia;
+  color: var(--cobalt);
+  padding: 2px 10px;
+  transform: rotate(-7deg);
+}
+#sc .cover .handle {
+  font: 900 26px/1.25 var(--font-sans);
+  letter-spacing: -0.04em;
+}
+#sc .cover .sc-body {
+  font-size: 16px !important;
+}
+#sc .chapter .handle {
+  color: var(--cobalt-deep);
+  letter-spacing: 0.03em;
+}
+#sc .reading .chapter {
+  flex-direction: row;
+  justify-content: space-between;
+}
+#sc.as-list nav button:nth-child(-n + 3),
+#sc.as-list nav button:nth-last-child(-n + 3) {
+  display: none;
+}
+#sc .reading .sc-body {
+  overflow: visible;
+}
+#sc .sc-body:empty:after {
+  content: "點選卡片，留下一點靈感";
+  color: var(--muted);
+  font-size: 14px;
+}
+#sc aside > button:first-child {
+  position: sticky;
+  top: 0;
+  background: var(--ink);
+  color: white;
+  float: right;
+}
+#sc aside select {
+  max-width: 100%;
+}
+#sc .picker small {
+  display: block;
+}
+#sc .picker input {
+  max-width: 100%;
+}
+@media (max-width: 700px) {
+  #sc .cover .handle {
+    font-size: 21px;
+  }
+  #sc .cover .sc-body {
+    font-size: 14px !important;
+  }
+  #sc .reading .handle {
+    white-space: normal;
+  }
+  #sc header em {
+    display: none;
+  }
+  #sc nav button {
+    font-size: 14px;
+  }
+}
+@media print {
+  body > *:not(#sc),
+  #sc nav,
+  #sc aside,
+  #sc header button,
+  #sc article > button:last-child {
+    display: none !important;
+  }
+  #sc,
+  #sc .reading {
+    position: static;
+    height: auto;
+    overflow: visible;
+    display: block;
+  }
+  #sc article {
+    break-inside: avoid;
+  }
+}
+#sc .step .sc-body:empty:after {
+  content: none;
+}
+#sc .chapter .handle:hover {
+  color: white;
+}
+#sc.as-list nav {
+  position: relative;
+  bottom: auto;
+  margin: 5px 0 12px;
+  flex: none;
+}
+#sc .reading {
+  padding-bottom: 18px;
+}
+#sc .reading .cover .sc-body {
+  white-space: pre-line;
+}
+#sc .reading .sc-body {
+  word-break: normal;
+}
+#sc .reading .chapter .handle {
+  font-size: 18px;
+}
+#sc .sc-body label:has(:checked) {
+  text-decoration: line-through;
+  color: var(--muted);
+}
+#sc:not(.as-list) .sc-body {
+  scrollbar-width: thin;
+}
+#sc aside button {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+#sc .sc-view:not(.reading) article {
+  transition: box-shadow 0.16s;
+}
+@media (prefers-reduced-motion: reduce) {
+  #sc * {
+    transition: none !important;
+  }
+}
+#sc .ref-title {
+  color: var(--cobalt);
+  font-size: 13px;
+  font-weight: 700;
+  margin-top: 8px;
+}

@@ -33,7 +33,7 @@
   function normalizeGoal(raw) {
     const src = raw && typeof raw === "object" ? raw : {};
     return {
-      title: typeof src.title === "string" ? src.title.trim() : "",
+      sparkId:src.sparkId, title: typeof src.title === "string" ? src.title.trim() : "",
       vision: typeof src.vision === "string" ? src.vision.trim() : "",
       goal: typeof src.goal === "string" ? src.goal.trim() : "",
       startDate: typeof src.startDate === "string" ? src.startDate.trim() : "",
@@ -59,7 +59,7 @@
   function cloneGoalForEdit(raw) {
     const src = raw && typeof raw === "object" ? raw : {};
     return {
-      title: typeof src.title === "string" ? src.title : "",
+      sparkId:src.sparkId, title: typeof src.title === "string" ? src.title : "",
       vision: typeof src.vision === "string" ? src.vision : "",
       goal: typeof src.goal === "string" ? src.goal : "",
       startDate: typeof src.startDate === "string" ? src.startDate : "",
@@ -130,6 +130,7 @@
     setStatus("正在儲存 12 週目標…");
 
     if (activeIndex === -1) {
+      normalized.sparkId = crypto.randomUUID();
       content.goals12w.push(normalized);
       activeIndex = content.goals12w.length - 1;
     } else {
@@ -371,6 +372,12 @@
       mood.type = "button";
       mood.onclick = () => window.SPARK_MOOD.open(null, true);
       revSec.append(mood);
+      if(activeIndex>=0){
+        const canvas=el("button","text-button sc-entry","◇ 策略畫布");
+        canvas.type="button";
+        canvas.onclick=()=>window.sparkCanvas("goals12w",draft12w);
+        revSec.append(canvas);
+      }
     }
     bodyEl.append(revSec);
   }
@@ -432,6 +439,7 @@
     document.body.append(overlay);
 
     addEventListener("keydown", e => {
+      if(document.querySelector("#sc[open]"))return;
       if (e.key === "Escape" && overlay && !overlay.hidden) closeModal();
     });
   }

@@ -378,13 +378,13 @@ function computeWeekStatus(startDate, nowMs = Date.now()) {
 function normalizeGoal12wItem(raw) {
   const src = raw && typeof raw === "object" ? raw : {};
   return {
-    title: typeof src.title === "string" ? src.title : "",
+    sparkId: src.sparkId, title: typeof src.title === "string" ? src.title : "",
     vision: typeof src.vision === "string" ? src.vision : "",
     goal: typeof src.goal === "string" ? src.goal : "",
     startDate: typeof src.startDate === "string" ? src.startDate : "",
     url: typeof src.url === "string" ? src.url : "",
     keyActions: Array.isArray(src.keyActions)
-      ? src.keyActions.map(k => ({
+      ? src.keyActions.map(k => ({ sparkId:k?.sparkId,
           text: typeof k?.text === "string" ? k.text : "",
           cadence: typeof k?.cadence === "string" ? k.cadence : "",
           done: Boolean(k?.done)
@@ -405,7 +405,7 @@ function normalizePlanItem(raw) {
   const src = raw && typeof raw === "object" ? raw : {};
   let keyActions = [];
   if (Array.isArray(src.keyActions)) {
-    keyActions = src.keyActions.map(k => ({
+    keyActions = src.keyActions.map(k => ({ sparkId:k?.sparkId,
       text: typeof k?.text === "string" ? k.text : (typeof k === "string" ? k : ""),
       done: Boolean(k?.done)
     }));
@@ -414,7 +414,7 @@ function normalizePlanItem(raw) {
   }
   const validStatuses = new Set(["", "todo", "doing", "done"]);
   return {
-    title: typeof src.title === "string" ? src.title : "",
+    sparkId: src.sparkId, title: typeof src.title === "string" ? src.title : "",
     timeframe: typeof src.timeframe === "string" ? src.timeframe : "",
     status: validStatuses.has(src.status) ? src.status : "",
     note: typeof src.note === "string" ? src.note : "",
@@ -454,6 +454,7 @@ function ensureContentSchema(raw) {
   }
 
   raw.plans = Array.isArray(raw.plans) ? raw.plans.map(normalizePlanItem) : [];
+  window.identifySparkRows(raw);
   raw.sections = Array.isArray(raw.sections) ? raw.sections : [];
   if (!raw.sections.some(sec => sec && sec.id === "goals12w")) {
     const entry = {
@@ -669,6 +670,11 @@ function renderPlans(section, top) {
       row.append(sourceLink);
     }
 
+    if (!isPreview) {
+      const open=element("button","text-button sc-entry","◇ 企劃畫布");
+      open.onclick=()=>window.sparkCanvas("plans",plan);
+      row.append(open);
+    }
     if (actions.length) {
       const actionList = element("ul", "plan-actions-list");
       actions.forEach(action => {

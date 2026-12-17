@@ -155,9 +155,9 @@
   $('reset').onclick=()=>reset();
   $('close').onclick=()=>box.close();
   box.onclose=()=>{stop();$('pass').value='';$('note').value='';$('log').querySelector('div').replaceChildren()};
-  function openMood(date,week=false){
+  function openMood(date,week=false,project=""){
     calendar=false;selectedDay='';$('log').open=false;anchor=date||today();weekly=week;reset();$('date').value=anchor;$('status').textContent='';$('result').textContent='';
-    box.showModal();box.scrollTop=0;render();
+    if(project){$("activity").add(new Option(project,project));$("activity").value=project;} box.showModal();box.scrollTop=0;render();
     if(week)$('week').scrollIntoView({block:'center'});
   };
   launch.onclick=()=>openMood();
